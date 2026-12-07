@@ -123,6 +123,31 @@
     to { box-shadow: 0 0 30px rgba(57, 255, 20, 0.9); transform: scale(1.02); }
 }
 
+/* Bonus de Extracción Rápida: cuenta atrás mientras se camina al portal */
+#extraction-bonus {
+    position: absolute;
+    top: 30%;
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+    z-index: 14;
+    display: none;
+    background: rgba(20, 14, 4, 0.82);
+    border: 2px solid #ffea00;
+    color: #ffea00;
+    padding: 6px 16px;
+    border-radius: 8px;
+    font-size: clamp(12px, 1.8vw, 18px);
+    font-weight: 900;
+    letter-spacing: 1px;
+    text-shadow: 0 0 8px rgba(255, 234, 0, 0.7);
+    white-space: nowrap;
+}
+
+#extraction-bonus.active {
+    display: block;
+}
+
 /* =====================================================================
    HUD INFERIOR ESTILO DOOM CLÁSICO + RICK & MORTY
    ===================================================================== */

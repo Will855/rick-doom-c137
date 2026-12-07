@@ -13,6 +13,14 @@ export const state = {
     portalOpen: false,
     showMinimap: true,
 
+    // Bonus de Extracción Rápida: cuenta atrás desde que se abre el portal
+    extraction: {
+        active: false,
+        timer: 0,
+        maxTime: 12,  // segundos para llegar al portal
+        bonusMax: 300 // puntos con el tiempo intacto (decae linealmente hasta 0)
+    },
+
     player: {
         x: 1.5,
         y: 1.5,
@@ -29,8 +37,8 @@ export const state = {
         switchAnim: 0,
         hitFlash: 0,
         pickupFlash: 0,
-        hitmarkerKind: 'normal', // 'normal' | 'crit' | 'kill'
         hitmarkerTimer: 0,
+        hitmarkerKind: 'normal', // 'normal' | 'crit' | 'kill'
         shootFaceTimer: 0,
         hurtFaceTimer: 0,
         screenShake: 0
@@ -52,7 +60,8 @@ export const state = {
         comboTimer: 0,        // segundos que le quedan a la racha
         comboMaxTime: 4.5,    // ventana de la racha (s)
         comboMultiplier: 1.0, // x1.0 ... x3.0
-        bestCombo: 0          // mayor racha de la partida
+        bestCombo: 0,         // mayor racha de la partida
+        extractionBonus: 0    // último bonus de extracción rápida concedido
     },
 
     time: 0,

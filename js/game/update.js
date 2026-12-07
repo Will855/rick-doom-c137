@@ -6,7 +6,7 @@ import { state, Assets, DIFFICULTIES, LEVELS, ENEMY_SPECS, audio, canvas } from 
 import { isWall, canMoveTo, hasLineOfSight } from './collision.js';
 import { fireWeapon, damageEnemy, damagePlayer, spawnImpactParticles } from './combat.js';
 import {
-    addEventMessage, showBanner, loadLevel, updateHUD, updateComboHUD
+    addEventMessage, showBanner, loadLevel, updateHUD, updateComboHUD, updateExtractionHUD
 } from '../ui/hud.js';
 import { triggerVictory } from '../ui/screens.js';
 
@@ -108,15 +108,31 @@ export function updateGame(dt) {
         updateComboHUD();
     }
 
+    // --- Bonus de Extracción Rápida: la cuenta atrás corre con el portal abierto ---
+    if (state.extraction.active) {
+        state.extraction.timer = Math.max(0, state.extraction.timer - dt);
+        updateExtractionHUD();
+    }
+
     // --- Comprobar entrada al Portal Verde de salida ---
     if (state.portalOpen) {
         const distToPortal = Math.hypot(p.x - state.portalPos.x, p.y - state.portalPos.y);
         if (distToPortal < 1.15) {
+            // Bonus según lo que quede de la cuenta atrás (de +300 a +0)
+            const ext = state.extraction;
+            const bonus = ext.active ? Math.round(ext.bonusMax * ext.timer / ext.maxTime) : 0;
+            ext.active = false;
+            state.stats.extractionBonus = bonus;
+            state.stats.score += 500 + bonus;
+            if (bonus > 0) {
+                addEventMessage(`¡Extracción rápida! +${bonus} pts`, 'alert');
+            }
             audio.playPortalEnter();
             state.mode = 'transition';
             state.transitionTimer = 1.25;
-            state.stats.score += 500;
             showBanner('SALTANDO DE DIMENSIÓN...', 1200);
+            updateHUD();
+            updateExtractionHUD();
             return;
         }
     }
@@ -147,6 +163,7 @@ export function updateGame(dt) {
             updateHUD();
         }
     }
+
     // --- Actualizar partículas 2D (chispas, salpicaduras y ondas de portal) ---
     const particleUnit = canvas.height / 270;
     for (let i = state.particles.length - 1; i >= 0; i--) {
@@ -160,7 +177,6 @@ export function updateGame(dt) {
         pt.x += pt.vx * dt;
         pt.y += (pt.vy + pt.vz) * dt;
     }
-
 
     // --- Actualizar rayos visuales ---
     for (let i = state.beams.length - 1; i >= 0; i--) {
@@ -310,9 +326,9 @@ export function updateGame(dt) {
 }
 
 export function explodePortalOrb(pr, directHitId = -1) {
+    audio.playPortalBlast();
     // Onda expansiva verde neón
     spawnImpactParticles(pr.x, pr.y, '#39ff14', 20, 170);
-    audio.playPortalBlast();
     let splashHit = false;
     for (const e of state.enemies) {
         if (e.id === directHitId || e.state === 'dead' || e.state === 'dying') continue;

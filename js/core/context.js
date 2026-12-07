@@ -33,6 +33,8 @@ export {
     hudCombo,
     hudComboText,
     hudComboBar,
+    extractionBonus,
+    extractionBonusText,
     rickPortraitBox,
     eventLog,
     centerBanner,

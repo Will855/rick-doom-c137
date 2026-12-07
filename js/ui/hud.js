@@ -5,7 +5,8 @@
 import {
     state, resetCombo, LEVELS, DIFFICULTIES, ENEMY_SPECS, WEAPONS,
     hudHealth, hudWeaponName, hudAmmo, hudEnemies, hudScore, hudLevel,
-    hudDimName, hudCombo, hudComboText, hudComboBar, rickPortraitBox,
+    hudDimName, hudCombo, hudComboText, hudComboBar,
+    extractionBonus, extractionBonusText, rickPortraitBox,
     eventLog, centerBanner, centerBannerText
 } from '../core/context.js';
 
@@ -71,7 +72,8 @@ export function loadLevel(idx, keepPlayerStats = true) {
             comboTimer: 0,
             comboMaxTime: 4.5,
             comboMultiplier: 1.0,
-            bestCombo: 0
+            bestCombo: 0,
+            extractionBonus: 0
         };
     } else {
         // Pequeña bonificación al saltar de dimensión
@@ -117,7 +119,12 @@ export function loadLevel(idx, keepPlayerStats = true) {
     state.beams = [];
     state.particles = [];
 
+    // La cuenta atrás del bonus de extracción no se arrastra al nuevo nivel
+    state.extraction.active = false;
+    state.extraction.timer = 0;
+
     updateHUD();
+    updateExtractionHUD();
     showBanner(tpl.fullTitle, 2800);
     addEventMessage(`Dimensión ${tpl.id}: ${tpl.name}. ¡Acaba con todos los aliens!`, 'alert');
 }
@@ -170,4 +177,20 @@ export function updateComboHUD() {
 
     // El retrato de Rick se enciende cuando la racha llega a x2.0
     rickPortraitBox.classList.toggle('frenzy', active && st.comboMultiplier >= 2.0);
+}
+
+// Cuenta atrás del Bonus de Extracción Rápida: visible mientras el portal está
+// abierto y queda tiempo. Se llama cada frame mientras la cuenta corre.
+export function updateExtractionHUD() {
+    const ext = state.extraction;
+    const visible = ext.active && ext.timer > 0;
+
+    extractionBonus.classList.toggle('active', visible);
+    if (!visible) {
+        extractionBonusText.textContent = '';
+        return;
+    }
+    const bonus = Math.round(ext.bonusMax * ext.timer / ext.maxTime);
+    extractionBonusText.textContent =
+        `EXTRACCIÓN RÁPIDA: +${bonus} pts · ${ext.timer.toFixed(1)} s`;
 }

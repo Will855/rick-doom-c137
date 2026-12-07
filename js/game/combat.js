@@ -6,6 +6,7 @@ import { state, WEAPONS, ENEMY_SPECS, audio, canvas } from '../core/context.js';
 import { castWallRay } from './collision.js';
 import { addEventMessage, showBanner, updateHUD } from '../ui/hud.js';
 import { triggerGameOver } from '../ui/screens.js';
+
 // Tope de partículas 2D en pantalla para no degradar móviles
 const MAX_PARTICLES = 80;
 
@@ -64,7 +65,6 @@ export function spawnImpactParticles(x, y, color, count, speed) {
         });
     }
 }
-
 
 export function selectWeapon(idx) {
     if (idx < 0 || idx >= WEAPONS.length) return;
@@ -218,6 +218,7 @@ export function performHitscan(damage, randomSpread, beamColor, fixedAngleOffset
         spawnImpactParticles(hitEnemy.x, hitEnemy.y, beamColor, 4, 80);
         if (state.player.weaponIndex === 0) state.stats.shotsHit++;
         return true;
+    }
 
     // Sin enemigo: chispas en el punto de la pared donde termina el rayo
     spawnImpactParticles(
@@ -225,13 +226,12 @@ export function performHitscan(damage, randomSpread, beamColor, fixedAngleOffset
         p.y + Math.sin(rayAngle) * wallDist,
         beamColor, 4, 60
     );
-    }
     return false;
 }
 
 export function damageEnemy(enemy, amount) {
-    const p = state.player;
     if (enemy.state === 'dead' || enemy.state === 'dying') return;
+    const p = state.player;
     enemy.hp -= amount;
     enemy.hitFlash = 0.14;
     enemy.alerted = true;
@@ -255,6 +255,7 @@ export function damageEnemy(enemy, amount) {
 
         st.kills++;
         st.score += points;
+        audio.playEnemyDeath(spec.isBoss);
 
         // Kill-confirm: hitmarker rojo, sonido propio, salpicadura y sacudida
         // si es un jefe (sin destellos a pantalla completa)
@@ -268,7 +269,6 @@ export function damageEnemy(enemy, amount) {
             spec.isBoss ? 18 : 12,
             spec.isBoss ? 150 : 110
         );
-        audio.playEnemyDeath(spec.isBoss);
         if (st.comboMultiplier > prevMultiplier) audio.playComboUp(st.comboMultiplier);
         addEventMessage(`¡${spec.name} derretido! (+${points} pts)`);
 
@@ -295,6 +295,7 @@ export function damageEnemy(enemy, amount) {
         checkLevelCleared();
         updateHUD();
     } else {
+        audio.playEnemyHurt();
 
         // Hitmarker graduado: naranja si el golpe es fuerte (> 60) o la escopeta
         // está a quemarropa (perdigón de 20 o más). No pisa un kill-confirm vivo.
@@ -304,7 +305,6 @@ export function damageEnemy(enemy, amount) {
             p.hitmarkerTimer = Math.max(p.hitmarkerTimer, p.weaponIndex === 1 ? 0.18 : 0.16);
             audio.playHitmarker(crit);
         }
-        audio.playEnemyHurt();
     }
 }
 
@@ -317,6 +317,9 @@ export function checkLevelCleared() {
         if (state.portalPos.gx !== undefined) {
             state.map[state.portalPos.gy][state.portalPos.gx] = 6;
         }
+        // Arranca la cuenta atrás del Bonus de Extracción Rápida
+        state.extraction.active = true;
+        state.extraction.timer = state.extraction.maxTime;
         audio.playPortalOpen();
         showBanner('¡PORTAL INTERDIMENSIONAL ABIERTO!', 3600);
         addEventMessage('¡Wubba Lubba Dub-Dub! ¡Portal abierto! Entra al portal verde.', 'alert');

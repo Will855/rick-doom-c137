@@ -31,6 +31,8 @@ export const hudDimName = document.getElementById('hud-dim-name');
 export const hudCombo = document.getElementById('hud-combo');
 export const hudComboText = document.getElementById('hud-combo-text');
 export const hudComboBar = document.getElementById('hud-combo-bar');
+export const extractionBonus = document.getElementById('extraction-bonus');
+export const extractionBonusText = document.getElementById('extraction-bonus-text');
 export const rickPortraitBox = document.getElementById('rick-portrait-box');
 export const eventLog = document.getElementById('event-log');
 export const centerBanner = document.getElementById('center-banner');
@@ -65,6 +67,8 @@ export const dom = {
     hudCombo,
     hudComboText,
     hudComboBar,
+    extractionBonus,
+    extractionBonusText,
     rickPortraitBox,
     eventLog,
     centerBanner,
