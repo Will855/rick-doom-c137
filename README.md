@@ -92,7 +92,7 @@ rick-doom-c137/
 │   └── ui/                    # hud.js, portrait.js, portalbg.js, screens.js
 ├── tools/
 │   ├── build-single-file.mjs  # empaqueta el juego en dist/rick-doom-c137.html
-│   ├── parity-test.mjs        # test de paridad modular vs build (original informativo)
+│   ├── parity-test.mjs        # test de paridad modular vs build
 │   ├── gameplay-regression-test.mjs  # test de regresion del comportamiento nuevo
 │   └── bench.mjs              # banco de pruebas de rendimiento
 ├── docs/
@@ -237,7 +237,7 @@ Al morir, cada enemigo suma sus puntos (multiplicados por el combo) y puede solt
 | Comando | Para que sirve |
 |---|---|
 | `node tools/build-single-file.mjs` | Empaqueta el juego en `dist/rick-doom-c137.html` (145.864 bytes, 4.234 lineas) |
-| `node tools/parity-test.mjs` | Comprueba que modular y build renderizan exactamente lo mismo (el original se compara de forma informativa) |
+| `node tools/parity-test.mjs` | Comprueba que modular y build renderizan exactamente lo mismo (no admite opciones) |
 | `node tools/gameplay-regression-test.mjs` | Verifica el comportamiento nuevo (combo, particulas, bonus de extraccion, municion, auto-dano) y la paridad modular ↔ build |
 | `node tools/bench.mjs [--out results.json]` | Mide el coste por frame y por fase con Playwright y Chromium headless |
 | `python3 -m http.server 8000` | Sirve la version modular en local (los modulos ES no cargan por `file://`) |
@@ -261,13 +261,15 @@ Si dos modulos declararan el mismo nombre en el ambito superior, el build renomb
 
 ### Test de paridad
 
-`parity-test.mjs` levanta tres servidores HTTP (el original monolitico, la version modular y el build) y compara **10 hashes sha256**: los PNG de los tres canvas (`game-canvas`, `portal-bg-canvas`, `rick-canvas`) en el menu y en plena partida, el HTML del elemento raiz en ambos momentos y un snapshot del estado leido del DOM (HUD, pantallas, registro de eventos, banner). Para que la comparacion sea pixel a pixel inyecta el mismo script de inicializacion en las tres variantes:
+`parity-test.mjs` levanta dos servidores HTTP (la version modular y el build) y compara **10 hashes sha256**: los PNG de los tres canvas (`game-canvas`, `portal-bg-canvas`, `rick-canvas`) en el menu y en plena partida, el HTML del elemento raiz en ambos momentos y un snapshot del estado leido del DOM (HUD, pantallas, registro de eventos, banner). Para que la comparacion sea pixel a pixel inyecta el mismo script de inicializacion en las dos variantes:
 
 - un reloj virtual: `performance.now()` y `requestAnimationFrame()` reescritos para que cada frame avance exactamente 1/60 s, con las frames se avanzan a mano;
 - un `Math.random()` con semilla fija (xorshift32), para que la generacion de texturas y el spawn de enemigos consuman los mismos aleatorios en el mismo orden;
 - el pointer lock simulado y el audio desactivado, para eliminar ruido no determinista.
 
-Ademas comprueba que el build arranca con `file://` (justo el motivo de existir del empaquetado) y que ninguna variante produce errores de consola ni de pagina. Sale con codigo `0` solo si los 10 hashes coinciden entre modular y build, el snapshot de estado es igual en ambas, el build arranca por `file://` y no hay ningun error de consola ni de pagina; si no, imprime el motivo y sale con `1`. La comparacion con el original es informativa (el juego cambio con el Top 5 de `docs/propuesta-recompensa-dopamina.md`); con `--strict-original` vuelve a exigir las tres variantes y con `--no-original` se omite el monolito. `tools/gameplay-regression-test.mjs` reutiliza la misma inyeccion determinista para probar el comportamiento nuevo y la paridad modular ↔ build. No tiene controles negativos: no muta el codigo ni comprueba que el test falle a proposito, asi que un fallo solo se detecta si las tres variantes dejan de coincidir. Requiere `playwright` con su Chromium; el test no instala nada. El original contra el que compara es un fichero monolitico externo al repositorio (`~/Downloads/rick_doom_dimensi_n_c_137.html`), asi que el test esta anclado a esa copia.
+Ademas comprueba que el build arranca con `file://` (justo el motivo de existir del empaquetado) y que ninguna de las dos variantes produce errores de consola ni de pagina. Sale con codigo `0` solo si los 10 hashes coinciden entre modular y build, el snapshot de estado es igual en ambas, el build arranca por `file://` y no hay ningun error de consola ni de pagina; si no, imprime el motivo y sale con `1`. El test no admite opciones. `tools/gameplay-regression-test.mjs` reutiliza la misma inyeccion determinista para probar el comportamiento nuevo y la paridad modular ↔ build. No tiene controles negativos: no muta el codigo ni comprueba que el test falle a proposito, asi que un fallo solo se detecta si las dos variantes dejan de coincidir. Requiere `playwright` con su Chromium; el test no instala nada.
+
+El juego nacio como un HTML monolitico de un solo fichero. Esa copia original se retiro del proyecto y ya no existe: el test no la carga ni compara contra ella, y no depende de ningun fichero externo al repositorio (corre igual en cualquier maquina). La unica referencia es la version modular, y lo que se exige es que el build publique exactamente lo mismo.
 
 ---
 
