@@ -189,10 +189,12 @@ El juego es un tributo fan rápido e instantáneo (incluso con build `file://` d
 ### Detalle paso a paso de los 3 primeros cambios y plan de verificación
 
 > **Nota crítica sobre `tools/parity-test.mjs`:**  
-> Durante la etapa 1, `tools/parity-test.mjs` verifica que la versión **modular** (`index.html` + `js/`) y el **build** (`dist/rick-doom-c137.html`) produzcan **hashes SHA-256 píxel a píxel idénticos** al monolito original (`/home/parz7val/Downloads/rick_doom_dimensi_n_c_137.html`).  
-> En cuanto se implemente cualquiera de estos cambios funcionales en `js/`, el comportamiento y los píxeles cambiarán deliberadamente respecto al monolito original:
+> Durante la etapa 1, `tools/parity-test.mjs` verificaba que la versión **modular** (`index.html` + `js/`) y el **build** (`dist/rick-doom-c137.html`) produjeran **hashes SHA-256 píxel a píxel idénticos** a los del monolito original (una copia externa al repositorio, guardada en la carpeta de descargas de la máquina).  
+> En cuanto se implementara cualquiera de estos cambios funcionales en `js/`, el comportamiento y los píxeles cambiarían deliberadamente respecto al monolito original:
 > 1. **El build debe seguir verificándose** ejecutando `node tools/build-single-file.mjs` y comprobando que la versión modular y `dist/rick-doom-c137.html` **coinciden entre sí** (paridad modular ↔ build) y arrancan por `file://` con `0` errores de consola (`checkFileProtocol` en `parity-test.mjs`).
 > 2. **Se debe conservar una suite de verificación determinista propia** (adaptando `parity-test.mjs` o creando un `tools/gameplay-regression-test.mjs` con la misma inyección de reloj virtual `__stepFrames` y semilla `xorshift32`) que pruebe los nuevos estados y garantice determinismo entre `index.html` y `dist/rick-doom-c137.html`.
+>
+> **Actualización (2026-12-07):** el monolito original se ha **retirado del proyecto** y ya no existe. `tools/parity-test.mjs` no lo carga ni compara contra él: la referencia es la versión modular y lo que se exige es la paridad **modular ↔ build** (las dos variantes, todas las columnas de hashes, arranque por `file://` y `0` errores de consola o de página). El punto 1 es ahora lo único que comprueba el test de paridad, y el punto 2 está cubierto por `tools/gameplay-regression-test.mjs`.
 
 #### Cambio #1: Corregir bugs de flujo que rompen el feedback + audio de fin de partida
 

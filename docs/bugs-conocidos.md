@@ -9,10 +9,11 @@ funcionales.
 [`propuesta-recompensa-dopamina.md`](propuesta-recompensa-dopamina.md)):** los bugs
 **#1, #2, #3, #4 y #7 están ARREGLADOS** en el código fuente (`js/`), y la versión
 modular y el build de un solo fichero (`dist/rick-doom-c137.html`) siguen siendo
-idénticos entre sí. El **original** monolítico (`rick_doom_dimensi_n_c_137.html`) es
-una copia congelada anterior a estos cambios: ya no coincide con el juego actual, y
-`tools/parity-test.mjs` lo compara solo de forma informativa (salvo que se pase
-`--strict-original`). Quedan pendientes los bugs **#5** y **#6**.
+idénticos entre sí. El **original** monolítico (el HTML de un solo fichero del que
+nació el juego) se ha **retirado del proyecto**: ya no existe, y
+`tools/parity-test.mjs` no lo carga ni compara contra él. La única referencia es la
+versión modular, y lo que se exige es que el build publique exactamente lo mismo
+(paridad modular ↔ build). Quedan pendientes los bugs **#5** y **#6**.
 
 Ordenados de más grave a menos grave.
 
@@ -215,6 +216,7 @@ El `<script>` inline del original se ejecutaba **durante el parseo** del
 documento; el `<script type="module">` de la versión modular es *deferred* y se
 ejecuta **después de parsear el documento entero**. Como todo el arranque del
 juego cuelga de `window.onload` (`js/main.js`), no hay ninguna diferencia
-observable: el test de paridad lo confirmaba con hashes idénticos en las tres
-variantes antes de los cambios funcionales del Top 5; desde entonces la
-comparación estricta es modular ↔ build.
+observable: el test de paridad lo confirmaba en su día con hashes idénticos en
+las tres variantes (original, modular y build), antes de los cambios funcionales
+del Top 5. El original se retiró después, así que esa comprobación ya no se
+puede repetir: hoy la única comparación del test es modular ↔ build.

@@ -37,11 +37,23 @@ end-to-end de los dos prototipos juntos — `render3DWorld()` pasa de 8,53 ms a
 **5,31 ms** en móvil ×6 (−38 %) y de 1,74 ms a **1,19 ms** en escritorio (−32 %),
 en los cuatro perfiles, sin cambiar un solo byte del framebuffer.
 
-**Aviso importante sobre `tools/parity-test.mjs`:** el test compara el juego modular
-contra el **original monolítico congelado** en `~/Downloads`. Cualquier cambio que
-altere un solo píxel (o el tamaño de un canvas) **lo pone en rojo**. Las
-optimizaciones de este informe que son pixel-idénticas lo mantienen verde; las que
-cambian la imagen no. Antes de hacerlas hay que re-basar el test (ver §7).
+**Aviso importante sobre `tools/parity-test.mjs`:** cuando se escribió esta
+auditoría, el test comparaba el juego modular contra el **original monolítico
+congelado** (una copia externa al repositorio). Cualquier cambio que alterara un
+solo píxel (o el tamaño de un canvas) **lo ponía en rojo**. Las optimizaciones de
+este informe que son pixel-idénticas lo mantenían verde; las que cambian la imagen
+no.
+
+**Actualización (2026-12-07): el original se ha retirado del proyecto** y ya no
+existe. El test ya no lo carga ni compara contra él: la referencia es la versión
+modular y lo que se exige es la paridad **modular ↔ build** (mismas columnas de
+hashes, mismo estado, arranque por `file://` y `0` errores de consola o de página).
+Consecuencia práctica: un cambio de imagen aplicado en `js/` y empaquetado en el
+build **ya no pone el test en rojo por sí solo** (las dos variantes cambian
+igual); lo que el test sigue detectando es que el build se desvíe de los fuentes.
+Los cambios que alteran la imagen hay que revisarlos a ojo o con hashes dorados
+(ver §8.2). Las mediciones de esta auditoría se hicieron en su momento contra el
+juego de entonces y no se han recalculado.
 
 **Lo que NO es un problema (medido, no supuesto):** la generación de assets al
 arranque (6 ms), la memoria (≈1 KB/frame, cero presión de GC), el audio (3 nodos por
@@ -435,8 +447,8 @@ coste y marcado como tal. Esfuerzo: bajo / medio / alto.
 | **Impacto** | **Medido** en JS: el blit pasa de 0,895/2,247/3,401 ms a 0,013/0,055/0,081 ms. **En raster no es medible aquí** (SwiftShader): *estimado* que se ahorra una pasada completa de superficie por frame, que en M6 son 390×763 px de canvas + 1170×2289 px de composición. |
 | **Efecto visual** | **Ninguno**: el escalado pasa de "nearest-neighbor en canvas" a "nearest-neighbor en compositor", que es el mismo resultado con `image-rendering: pixelated`. El HUD 2D (viewmodel, crosshair, minimapa) se dibuja sobre el mismo `ctx` con `scale = min(w,h)/480`; al pasar a 480×270 el arma se dibuja 0,56× y el compositor lo amplía → **tamaño final idéntico**. |
 | **Esfuerzo** | **Medio.** Toca `handleResize()`, el raycaster y hay que revisar los eventos de puntero (que usan coordenadas CSS → sin cambios) y el `requestPointerLock`. |
-| **Riesgo** | **Medio.** ⚠️ **Rompe `tools/parity-test.mjs`**: el test captura `canvas.toDataURL('png')` y el PNG pasaría de 1280×623 a 480×270 → sha256 distinto del original monolítico. Hay que **re-basar el test antes** (ver §7). |
-| **Cómo se comprueba** | Adaptar el test de paridad para comparar a una resolución normalizada, y volver a pasar el bench para confirmar la bajada de `sub_blit`. |
+| **Riesgo** | **Medio.** ⚠️ **Cambia la imagen**: el test captura `canvas.toDataURL('png')` y el PNG pasaría de 1280×623 a 480×270. Cuando se escribió esta auditoría eso **rompía `tools/parity-test.mjs`** (el sha256 pasaba a ser distinto del original monolítico) y había que re-basar el test antes (ver §8.2). Desde que el original se retiró, el test solo compara modular ↔ build y no se pone en rojo por este cambio: el cambio de resolución hay que revisarlo a ojo. |
+| **Cómo se comprueba** | Volver a pasar el bench para confirmar la bajada de `sub_blit`, y `node tools/parity-test.mjs` para confirmar que modular y build siguen dando los mismos hashes. El cambio de resolución, revisarlo a ojo (o con hashes dorados, ver §8.2). |
 
 ### Q4 — El menú: el mayor coste medido del proyecto *(quick win que cambia la imagen)*
 
@@ -448,8 +460,8 @@ coste y marcado como tal. Esfuerzo: bajo / medio / alto.
 | **Técnica** | (a) **Redibujar el fondo a 30 fps** en vez de 60 → −50 % con un cambio de 3 líneas. (b) **Renderizar el fondo en un canvas de baja resolución** (p. ej. 480×270) y escalarlo por CSS como en Q3 → **~16× menos píxeles**, el mismo ahorro que Q3 pero en el peor sitio. (c) Pre-renderizar las espirales como sprites y rotarlos. |
 | **Impacto** | **Medido** el coste actual (4,32 ms en escritorio, 6,98-10,84 ms en móvil emulado). **Estimado** el ahorro: −50 % con (a), −90 %+ con (b) (*estimado*, proporcional a los píxeles). Con (b) el fondo pasaría de 329.160 a 129.600 px (480×270): **−60 % de píxeles**, y el resto lo aportaría el compositor. |
 | **Esfuerzo** | **Bajo** para (a) y (b). |
-| **Riesgo** | ⚠️ **Rompe `tools/parity-test.mjs`** (captura `portal-bg-canvas`). El fondo del menú es la primera imagen que ve el jugador: aquí el cambio visual sí es aceptable, pero hay que decidirlo explícitamente. |
-| **Cómo se comprueba** | Re-basar el test y volver a medir `menu.portalBgFlush` con el bench. |
+| **Riesgo** | ⚠️ **Cambia la imagen** (el test captura `portal-bg-canvas`). El fondo del menú es la primera imagen que ve el jugador: aquí el cambio visual sí es aceptable, pero hay que decidirlo explícitamente. Cuando se escribió esta auditoría esto **rompía `tools/parity-test.mjs`**; desde que el original se retiró, el test (modular ↔ build) ya no lo detecta. |
+| **Cómo se comprueba** | Volver a medir `menu.portalBgFlush` con el bench y confirmar con `node tools/parity-test.mjs` que modular y build siguen dando los mismos hashes. |
 
 ### Q5 — Minimapa: cachear el mapa estático *(quick win)*
 
@@ -461,7 +473,7 @@ coste y marcado como tal. Esfuerzo: bajo / medio / alto.
 | **Técnica** | Renderizar el mapa estático **una vez por nivel** a un canvas *off-screen* y hacer `drawImage` de ese canvas; encima dibujar solo lo dinámico (enemigos, jugador, pickups). |
 | **Impacto** | **Medido** en JS: ~0,01-0,19 ms/frame. **Estimado** en raster: se eliminan ~130 draws por frame. |
 | **Esfuerzo** | **Bajo.** ~25 líneas. |
-| **Riesgo** | ⚠️ Rompe el test de paridad (cambia el canvas del juego). |
+| **Riesgo** | ⚠️ Cambia la imagen (el canvas del juego). Cuando se escribió esta auditoría rompía el test de paridad; desde que el original se retiró, el test (modular ↔ build) ya no lo detecta: revisar el cambio a ojo. |
 
 ### Q6 — El retrato de Rick se redibuja 60 veces por segundo para no cambiar *(quick win, beneficio pequeño)*
 
@@ -473,7 +485,7 @@ coste y marcado como tal. Esfuerzo: bajo / medio / alto.
 | **Técnica** | Cachear el retrato con una **clave de estado** (`salud<65 \| salud<35 \| muerto \| hurt \| shoot \| mirada`) y solo redibujar cuando cambie. |
 | **Impacto** | **Medido**: ~0,01-0,07 ms/frame (≈2 % del frame real en M6). Bajo, pero es gratis. |
 | **Esfuerzo** | **Bajo.** |
-| **Riesgo** | ⚠️ Rompe el test de paridad (captura `rick-canvas`). |
+| **Riesgo** | ⚠️ Cambia la imagen (el test captura `rick-canvas`). Cuando se escribió esta auditoría rompía el test de paridad; desde que el original se retiró, el test (modular ↔ build) ya no lo detecta: revisar el cambio a ojo. |
 
 ### Q7 — La pausa (y el fin de partida) siguen renderizando el mundo 3D a pleno coste *(quick win)*
 
@@ -485,7 +497,7 @@ coste y marcado como tal. Esfuerzo: bajo / medio / alto.
 | **Técnica** | Saltar `render3DWorld()` (y el overlay) mientras `state.mode === 'paused'`: basta con no pedir un nuevo frame, o con no repintar (el último frame sigue en el canvas). La pantalla de pausa es un overlay `rgba(3,9,7,0.86)` con `backdrop-filter: blur(4px)` (`css/screens.css` líneas 5-16): **el mundo 3D detrás es prácticamente invisible**, así que congelarlo no se nota. |
 | **Impacto** | **Medido**: pasar de 0,550 ms (D) / 3,25 ms (D6) / 2,07 ms (M4) / 3,23 ms (M6) de JS por frame en pausa a **~0** (no se pide nuevo frame) → **ahorra el 100 % del coste de frame mientras está pausado**, más todo el raster. Relevante en móvil, donde el jugador pausa para leer un mensaje o hacer una foto y el juego sigue calentando la GPU y la batería. |
 | **Esfuerzo** | **Bajo** (2-4 líneas). |
-| **Riesgo** | ⚠️ Rompe el test de paridad si el frame congelado no coincide con el frame que el test captura (el test captura 8 fases de juego, no la pausa: **el test NO pasa por la pausa**, así que este cambio probablemente **no** lo rompe — a verificar). |
+| **Riesgo** | ⚠️ Con el original retirado, el test de paridad (modular ↔ build) no se pone en rojo por este cambio. Además, el test captura 8 fases de juego, no la pausa: **el test NO pasa por la pausa**. |
 
 ### Q8 — `updateHUD()` rehace un `querySelectorAll` en cada disparo *(quick win, no rompe el test)*
 
@@ -497,7 +509,7 @@ coste y marcado como tal. Esfuerzo: bajo / medio / alto.
 | **Técnica** | Cachear el `NodeList` de `.weapon-slot` en el módulo (se crea una vez) y comparar el arma activa con un booleano en vez de alternar clases en los 3 nodos. |
 | **Impacto** | **Medido** en JS: 0,007-0,041 ms por llamada. **Estimado** el resto: el coste real está en el *layout* que provocan los 6 `textContent` y en repintar los 3 slots de arma, no en el `querySelectorAll`. Con el HUD HTML quieto (sin cambios de texto) el coste baja a casi 0. |
 | **Esfuerzo** | **Bajo** (~10 líneas). |
-| **Riesgo** | **Bajo.** ⚠️ El test de paridad captura `slotsArma` (las clases de `.weapon-slot`) y el texto del HUD: hay que **mantener exactamente las mismas clases y el mismo texto** para que siga en verde. |
+| **Riesgo** | **Bajo.** El test de paridad captura `slotsArma` (las clases de `.weapon-slot`) y el texto del HUD, y compara ese snapshot entre modular y build: sigue en verde mientras las dos variantes coincidan. (Cuando se escribió esta auditoría, además, había que mantener exactamente las mismas clases y el mismo texto que el original para que no se pusiera en rojo.) |
 
 ### Q9 — Quitar el `shadowBlur` por frame *(quick win, cambia la imagen)*
 
@@ -509,7 +521,7 @@ coste y marcado como tal. Esfuerzo: bajo / medio / alto.
 | **Técnica** | Pre-renderizar **una vez** el glow del arma y del crosshair en un canvas *off-screen* y hacer `drawImage` (o sustituir el blur por 2-3 trazos concéntricos translúcidos, mucho más baratos). |
 | **Impacto** | **Medido**: irrelevante en JS (≤0,095 ms). **Estimado** en GPU móvil: es el punto donde más duele, porque el blur se rasteriza de verdad. En un móvil real este cambio **puede ser más importante que Q1+Q2 juntos**, y en escritorio es ruido. Por eso el orden de prioridad depende del objetivo. |
 | **Esfuerzo** | **Medio.** |
-| **Riesgo** | ⚠️ Rompe el test de paridad (cambia los píxeles del canvas del juego). |
+| **Riesgo** | ⚠️ Cambia la imagen (los píxeles del canvas del juego). Cuando se escribió esta auditoría rompía el test de paridad; desde que el original se retiró, el test (modular ↔ build) ya no lo detecta: revisar el cambio a ojo. |
 
 ### Q10 — Resolución interna adaptativa *(reescritura / cambio de diseño)*
 
@@ -520,7 +532,7 @@ coste y marcado como tal. Esfuerzo: bajo / medio / alto.
 | **Técnica** | Parametrizar `RENDER_W/RENDER_H` y elegir según el dispositivo (o según el `frame time` medido en runtime: **degradación adaptativa**). |
 | **Impacto** | **Estimado**: hasta −56 % del coste de píxeles. |
 | **Esfuerzo** | **Alto** (toca el framebuffer, el z-buffer, el raycaster, las sprites y el viewmodel, que usa `min(w,h)/480` como escala). |
-| **Riesgo** | **Alto** (rompe el test de paridad y cambia el aspecto). |
+| **Riesgo** | **Alto** (cambia el aspecto; con el original retirado, el test de paridad modular ↔ build ya no lo detecta). |
 
 ### Q11 — Sprites: pre-sombreado por niveles de niebla *(reescritura, beneficio dudoso)*
 
@@ -568,11 +580,19 @@ coste y marcado como tal. Esfuerzo: bajo / medio / alto.
 | **Q6** | Cachear el retrato de Rick | 0,01-0,07 ms | Bajo | **Sí** |
 | **Q9** | Quitar el `shadowBlur` por frame | ≤0,095 ms de JS; *estimado* alto en GPU móvil | Medio | **Sí** |
 
+> **Cómo leer la última columna.** Se respondió cuando el test de paridad comparaba
+> además contra el original monolítico: cualquier cambio de imagen lo ponía en
+> rojo. Desde que el original se retiró (2026-12-07), el test solo exige paridad
+> **modular ↔ build**, así que un cambio de imagen aplicado en `js/` y empaquetado
+> en el build ya no lo rompe por sí solo. Los "**Sí**" de esta tabla siguen
+> significando "cambia la imagen y hay que revisarlo a ojo (o con hashes dorados,
+> ver §8.2)"; lo que ya no significan es "el test se pone en rojo".
+
 ### Rewrites / cambios de diseño (caros)
 
 | # | Cambio | Impacto | Esfuerzo | Riesgo |
 |---|---|---|---|---|
-| **Q3** | Canvas visible de 480×270 escalado por CSS | blit −98 % en JS + una pasada de raster menos | Medio | Medio (rompe el test) |
+| **Q3** | Canvas visible de 480×270 escalado por CSS | blit −98 % en JS + una pasada de raster menos | Medio | Medio (cambia la imagen; ya no rompe el test) |
 | **Q10** | Resolución interna adaptativa | hasta −56 % del coste de píxeles | **Alto** | Alto |
 | **Q11** | Sprites pre-sombreados | hoy no medible | Medio-alto | Medio |
 
@@ -669,41 +689,50 @@ coste y marcado como tal. Esfuerzo: bajo / medio / alto.
 
 ### 8.1 La red de seguridad que ya existe
 
-`node tools/parity-test.mjs` — compara **original monolítico / modular / build** con
+`node tools/parity-test.mjs` — compara **modular / build** con
 reloj virtual y semilla fija: exige **10 sha256 idénticos y 0 errores de consola**.
-Lo que comprueba, en concreto: que las 10 columnas de hashes sha256 coinciden entre las tres
+Lo que comprueba, en concreto: que las 10 columnas de hashes sha256 coinciden entre las dos
 variantes (falla si alguna difiere), que no hay ningún error de consola ni de página, que el
-snapshot del estado del juego es igual en las tres (falla si difiere) y que el build arranca por
+snapshot del estado del juego es igual en ambas (falla si difiere) y que el build arranca por
 `file://`. No tiene controles negativos: no muta el código ni comprueba que el test falle a
-propósito, así que un fallo solo se detecta si las tres variantes dejan de coincidir.
+propósito, así que un fallo solo se detecta si las dos variantes dejan de coincidir.
 
-**Estado verificado durante esta auditoría (2026-12-07):** el test pasa en verde —
-las tres variantes dan los mismos 10 sha256, 0 errores de consola, 0 errores de
-página, y el build arranca también por `file://`. El repositorio está intacto:
-`sintaxis OK`, `git diff` vacío, y los únicos ficheros nuevos son
-`tools/bench.mjs` y este informe (sin commitear).
+**Estado verificado durante esta auditoría (2026-12-07):** el test pasaba en verde —
+las tres variantes de entonces (original, modular y build) daban los mismos 10 sha256,
+0 errores de consola, 0 errores de página, y el build arrancaba también por `file://`.
+El repositorio estaba intacto: `sintaxis OK`, `git diff` vacío, y los únicos ficheros
+nuevos eran `tools/bench.mjs` y este informe (sin commitear).
 
-**Limitación crítica que hay que entender antes de tocar nada:** el test está
-anclado al **original congelado en `~/Downloads/rick_doom_dimensi_n_c_137.html`**.
-Por tanto:
+**Cambio posterior (2026-12-07): el original monolítico se ha retirado del proyecto.**
+El test ya no lo carga ni compara contra él, no depende de ningún fichero externo al
+repositorio y no admite opciones. Lo que queda es la paridad **modular ↔ build**.
+
+**Limitación crítica que hay que entender antes de tocar nada:** el test ya no está
+anclado a ninguna imagen de referencia. Comprueba que el build publica exactamente lo
+que hay en `js/`, no que el juego siga pareciéndose a como era. Por tanto:
 
 * ✅ **Q1 y Q2 (pixel-idénticos) → el test se queda en verde.** Se pueden hacer sin
   más.
-* ⚠️ **Q3, Q4, Q5, Q6, Q9 (cambian píxeles o el tamaño de un canvas) → el test se
-  pone en rojo**, aunque la optimización sea correcta.
-* 🤔 **Q7 (no renderizar en la pausa) → probablemente no lo rompe**, porque el test
-  no captura la pantalla de pausa: a verificar al aplicarlo.
+* ⚠️ **Q3, Q4, Q5, Q6, Q9 (cambian píxeles o el tamaño de un canvas) → el test
+  sigue en verde** si el cambio se aplica en `js/` y se regenera el build, aunque la
+  optimización sea incorrecta o el cambio visual no sea el buscado. Antes (con el
+  original) estos cambios lo ponían en rojo; ahora hay que revisarlos a ojo o con
+  hashes dorados (§8.2).
+* 🤔 **Q7 (no renderizar en la pausa) → no lo rompe**: el test no captura la pantalla
+  de pausa y, además, solo compara modular contra build.
 
-### 8.2 Recomendación: re-basar el test antes de las optimizaciones que cambian la imagen
+### 8.2 Recomendación: hashes dorados para las optimizaciones que cambian la imagen
 
-Propuesta (NO implementada — es una decisión del owner):
+Propuesta (NO implementada — es una decisión del owner). Cuando se escribió esta
+auditoría, el punto 1 era "re-basar el test" porque el original lo anclaba a una
+imagen; con el original retirado, la paridad modular ↔ build ya es lo único que
+comprueba el test, y lo que falta es una referencia de imagen:
 
-1. Añadir al test un modo `--baseline` que compare **modular vs build** (que siempre
-   deben ser idénticos) y, además, contra **hashes dorados** guardados en el repo
-   (`tests/golden/*.sha256`) generados a partir de la versión modular actual.
-2. Dejar la comparación con el original monolith como un test aparte y opcional
-   (`--legacy`), que se ejecuta una vez y se congela: "el juego ha cambiado de
-   aspecto a propósito, y aquí está la lista de cambios aceptados".
+1. Añadir al test una comparación contra **hashes dorados** guardados en el repo
+   (`tests/golden/*.sha256`) generados a partir de la versión modular actual, para
+   que un cambio de imagen no pase desapercibido.
+2. ~~Dejar la comparación con el original monolítico como un test aparte y
+   opcional~~ — **ya no es posible: el original se ha retirado.**
 3. Añadir umbrales de rendimiento al bench (por ejemplo: "el frame real en M6 no
    puede superar 3,5 ms") para que una regresión se detecte automáticamente.
 
@@ -713,8 +742,9 @@ Mientras tanto, para **cada** cambio que altere la imagen, el flujo seguro es:
 1. node tools/parity-test.mjs            # baseline: debe estar en verde
 2. aplicar el cambio
 3. node tools/bench.mjs                  # medir el antes/después
-4. node tools/parity-test.mjs            # si falla: revisar el diff de píxeles
-                                          # a propósito -> actualizar el golden
+4. node tools/parity-test.mjs            # debe seguir en verde (modular == build);
+                                          # el cambio de imagen hay que revisarlo a ojo
+                                          # o con hashes dorados -> actualizar el golden
 ```
 
 ### 8.3 El bench como criterio de aceptación
