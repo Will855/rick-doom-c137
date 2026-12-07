@@ -45,7 +45,13 @@ export const state = {
         kills: 0,
         score: 0,
         shotsFired: 0,
-        shotsHit: 0
+        shotsHit: 0,
+        // Combo / Frenesí C-137
+        comboCount: 0,        // bajas encadenadas dentro de la ventana
+        comboTimer: 0,        // segundos que le quedan a la racha
+        comboMaxTime: 4.5,    // ventana de la racha (s)
+        comboMultiplier: 1.0, // x1.0 ... x3.0
+        bestCombo: 0          // mayor racha de la partida
     },
 
     time: 0,
@@ -54,3 +60,11 @@ export const state = {
     mouseDown: false,
     pointerLocked: false
 };
+
+// Reinicia la racha del combo (al empezar partida y al cargar una dimensión)
+export function resetCombo() {
+    const st = state.stats;
+    st.comboCount = 0;
+    st.comboTimer = 0;
+    st.comboMultiplier = 1.0;
+}

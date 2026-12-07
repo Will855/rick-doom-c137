@@ -5,7 +5,7 @@
 import { state, Assets, DIFFICULTIES, LEVELS, ENEMY_SPECS, audio } from '../core/context.js';
 import { isWall, canMoveTo, hasLineOfSight } from './collision.js';
 import { fireWeapon, damageEnemy, damagePlayer } from './combat.js';
-import { addEventMessage, showBanner, loadLevel, updateHUD } from '../ui/hud.js';
+import { addEventMessage, showBanner, loadLevel, updateHUD, updateComboHUD } from '../ui/hud.js';
 import { triggerVictory } from '../ui/screens.js';
 
 export function updateGame(dt) {
@@ -93,6 +93,18 @@ export function updateGame(dt) {
     p.shootFaceTimer = Math.max(0, p.shootFaceTimer - dt);
     p.hurtFaceTimer = Math.max(0, p.hurtFaceTimer - dt);
     p.screenShake = Math.max(0, p.screenShake - dt * 1.8);
+
+    // --- Combo / Frenesí C-137: la racha decae con el tiempo ---
+    if (state.stats.comboTimer > 0) {
+        state.stats.comboTimer -= dt;
+        if (state.stats.comboTimer <= 0) {
+            state.stats.comboTimer = 0;
+            state.stats.comboCount = 0;
+            state.stats.comboMultiplier = 1.0;
+            updateHUD();
+        }
+        updateComboHUD();
+    }
 
     // --- Comprobar entrada al Portal Verde de salida ---
     if (state.portalOpen) {

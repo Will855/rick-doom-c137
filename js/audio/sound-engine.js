@@ -357,6 +357,27 @@ export class SoundEngine {
         });
     }
 
+    // Acento tonal ascendente al subir de escalón el multiplicador del combo
+    playComboUp(multiplier = 1.5) {
+        if (!this.sfxEnabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const step = Math.round((multiplier - 1.0) / 0.5); // 1 (x1.5) ... 4 (x3.0)
+        const base = 520 + step * 130;
+        [base, base * 1.25].forEach((freq, i) => {
+            const t = now + i * 0.05;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.12, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.1);
+        });
+    }
+
     // Sonido al abrirse el portal interdimensional
     playPortalOpen() {
         if (!this.sfxEnabled || !this.ctx) return;

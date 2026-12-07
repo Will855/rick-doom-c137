@@ -9,8 +9,11 @@ export function renderRickPortrait() {
     const p = state.player;
     g.clearRect(0, 0, 64, 64);
 
+    // Euforia por combo: a partir de x2.0 Rick sonríe con los ojos brillantes
+    const frenzied = p.health > 0 && state.stats.comboMultiplier >= 2.0;
+
     // Fondo radial
-    g.fillStyle = p.hurtFaceTimer > 0 ? '#4d0c19' : '#0d2419';
+    g.fillStyle = p.hurtFaceTimer > 0 ? '#4d0c19' : frenzied ? '#145c1f' : '#0d2419';
     g.fillRect(0, 0, 64, 64);
 
     // Cuello y bata de laboratorio
@@ -83,6 +86,26 @@ export function renderRickPortrait() {
         g.moveTo(22, 24); g.lineTo(28, 27); g.lineTo(22, 30);
         g.moveTo(42, 24); g.lineTo(36, 27); g.lineTo(42, 30);
         g.stroke();
+    } else if (frenzied) {
+        // Ojos de euforia: pupilas dilatadas con brillo verde
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(26, 27, 4.8, 0, Math.PI * 2);
+        g.arc(38, 27, 4.8, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = '#222';
+        g.lineWidth = 1;
+        g.stroke();
+
+        g.fillStyle = '#000';
+        g.beginPath();
+        g.arc(26, 27, 3.1, 0, Math.PI * 2);
+        g.arc(38, 27, 3.1, 0, Math.PI * 2);
+        g.fill();
+
+        g.fillStyle = '#39ff14';
+        g.fillRect(24.5 + lookX * 0.5, 25, 1.6, 1.6);
+        g.fillRect(36.5 + lookX * 0.5, 25, 1.6, 1.6);
     } else {
         // Ojos blancos con pupilas estilo Rick & Morty
         g.fillStyle = '#ffffff';
@@ -113,8 +136,8 @@ export function renderRickPortrait() {
         g.fillRect(26, 37, 12, 6);
         g.fillStyle = '#fff';
         g.fillRect(27, 37, 10, 2);
-    } else if (p.shootFaceTimer > 0) {
-        // Sonrisa maníaca
+    } else if (p.shootFaceTimer > 0 || frenzied) {
+        // Sonrisa maníaca (al disparar o en pleno frenesí)
         g.fillStyle = '#fff';
         g.beginPath();
         g.arc(32, 37, 6.5, 0, Math.PI);

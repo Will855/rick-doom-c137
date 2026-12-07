@@ -28,6 +28,10 @@ export const hudEnemies = document.getElementById('hud-enemies');
 export const hudScore = document.getElementById('hud-score');
 export const hudLevel = document.getElementById('hud-level');
 export const hudDimName = document.getElementById('hud-dim-name');
+export const hudCombo = document.getElementById('hud-combo');
+export const hudComboText = document.getElementById('hud-combo-text');
+export const hudComboBar = document.getElementById('hud-combo-bar');
+export const rickPortraitBox = document.getElementById('rick-portrait-box');
 export const eventLog = document.getElementById('event-log');
 export const centerBanner = document.getElementById('center-banner');
 export const centerBannerText = document.getElementById('center-banner-text');
@@ -58,6 +62,10 @@ export const dom = {
     hudScore,
     hudLevel,
     hudDimName,
+    hudCombo,
+    hudComboText,
+    hudComboBar,
+    rickPortraitBox,
     eventLog,
     centerBanner,
     centerBannerText,

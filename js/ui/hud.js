@@ -3,9 +3,10 @@
    ===================================================================== */
 
 import {
-    state, LEVELS, DIFFICULTIES, ENEMY_SPECS, WEAPONS,
+    state, resetCombo, LEVELS, DIFFICULTIES, ENEMY_SPECS, WEAPONS,
     hudHealth, hudWeaponName, hudAmmo, hudEnemies, hudScore, hudLevel,
-    hudDimName, eventLog, centerBanner, centerBannerText
+    hudDimName, hudCombo, hudComboText, hudComboBar, rickPortraitBox,
+    eventLog, centerBanner, centerBannerText
 } from '../core/context.js';
 
 export function addEventMessage(text, type = 'normal') {
@@ -61,13 +62,26 @@ export function loadLevel(idx, keepPlayerStats = true) {
         state.player.health = 100;
         state.player.weaponIndex = 0;
         state.player.ammo = { batteries: 10, portalFluid: 6 };
-        state.stats = { kills: 0, score: 0, shotsFired: 0, shotsHit: 0 };
+        state.stats = {
+            kills: 0,
+            score: 0,
+            shotsFired: 0,
+            shotsHit: 0,
+            comboCount: 0,
+            comboTimer: 0,
+            comboMaxTime: 4.5,
+            comboMultiplier: 1.0,
+            bestCombo: 0
+        };
     } else {
         // Pequeña bonificación al saltar de dimensión
         state.player.health = Math.min(100, state.player.health + 25);
         state.player.ammo.batteries += 4;
         state.player.ammo.portalFluid += 2;
     }
+
+    // La racha del combo no se arrastra de una dimensión a otra
+    resetCombo();
 
     // Crear enemigos
     state.enemies = tpl.enemies.map((e, i) => {
@@ -135,4 +149,25 @@ export function updateHUD() {
         const sw = WEAPONS[idx];
         el.classList.toggle('empty', sw.ammoType !== 'infinite' && p.ammo[sw.ammoType] <= 0);
     });
+
+    updateComboHUD();
+}
+
+// Indicador del combo / Frenesí C-137: multiplicador + barra de decaimiento.
+// Se llama también cada frame mientras hay racha para animar la barra.
+export function updateComboHUD() {
+    const st = state.stats;
+    const active = st.comboCount > 0 && st.comboTimer > 0;
+
+    hudCombo.classList.toggle('active', active);
+    if (!active) {
+        hudComboText.textContent = 'x1.0';
+        hudComboBar.style.width = '0%';
+    } else {
+        hudComboText.textContent = 'x' + st.comboMultiplier.toFixed(1);
+        hudComboBar.style.width = ((st.comboTimer / st.comboMaxTime) * 100).toFixed(1) + '%';
+    }
+
+    // El retrato de Rick se enciende cuando la racha llega a x2.0
+    rickPortraitBox.classList.toggle('frenzy', active && st.comboMultiplier >= 2.0);
 }

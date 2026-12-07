@@ -197,6 +197,46 @@
     max-width: 100%;
 }
 
+/* Panel de puntos: crece un poco para alojar el indicador del combo */
+#hud-score-panel {
+    height: auto;
+    min-height: 76px;
+}
+
+/* Indicador del combo / Frenesí C-137 (texto x2.0 + barra de decaimiento) */
+.hud-combo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+    font-size: clamp(9px, 0.95vw, 11px);
+    font-weight: 900;
+    line-height: 1;
+    color: #5b8269;
+    visibility: hidden; /* reserva el sitio para que el HUD no salte al aparecer */
+}
+
+.hud-combo.active {
+    visibility: visible;
+    color: #ffea00;
+    text-shadow: 0 0 8px rgba(255, 234, 0, 0.7);
+}
+
+.hud-combo .combo-bar {
+    width: 44px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+
+#hud-combo-bar {
+    display: block;
+    width: 0%;
+    height: 100%;
+    background: #ffea00;
+}
+
 /* Retrato de Rick */
 #rick-portrait-box {
     width: 82px;
@@ -210,6 +250,11 @@
     justify-content: center;
     overflow: hidden;
     position: relative;
+}
+
+#rick-portrait-box.frenzy {
+    border-color: #ffea00;
+    box-shadow: 0 0 22px rgba(255, 234, 0, 0.85), inset 0 0 10px rgba(0, 0, 0, 0.9);
 }
 
 #rick-canvas {

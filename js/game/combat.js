@@ -181,10 +181,22 @@ export function damageEnemy(enemy, amount) {
         enemy.state = 'dying';
         enemy.deathTimer = 0.45;
         const spec = ENEMY_SPECS[enemy.type];
-        state.stats.kills++;
-        state.stats.score += spec.score;
+
+        // Combo / Frenesí C-137: cada baja renueva la ventana de 4,5 s y sube
+        // el multiplicador (baja 1: x1.0; 2-3: x1.5; 4-5: x2.0; 6-7: x2.5; 8+: x3.0)
+        const st = state.stats;
+        const prevMultiplier = st.comboMultiplier;
+        st.comboCount++;
+        st.comboTimer = st.comboMaxTime;
+        st.comboMultiplier = Math.min(3.0, 1 + Math.floor(st.comboCount / 2) * 0.5);
+        if (st.comboCount > st.bestCombo) st.bestCombo = st.comboCount;
+        const points = Math.round(spec.score * st.comboMultiplier);
+
+        st.kills++;
+        st.score += points;
         audio.playEnemyDeath(spec.isBoss);
-        addEventMessage(`¡${spec.name} derretido! (+${spec.score} pts)`);
+        if (st.comboMultiplier > prevMultiplier) audio.playComboUp(st.comboMultiplier);
+        addEventMessage(`¡${spec.name} derretido! (+${points} pts)`);
 
         // Probabilidad de soltar botín al morir
         const dropRoll = Math.random();
