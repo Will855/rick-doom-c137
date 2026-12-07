@@ -2,6 +2,13 @@
    16. BUCLE PRINCIPAL (60 FPS CON DELTA-TIME)
    ===================================================================== */
 
+import { state } from './context.js';
+import { updateGame } from '../game/update.js';
+import { render3DWorld } from '../render/raycaster.js';
+import { renderOverlay2D } from '../render/viewmodel.js';
+import { renderRickPortrait } from '../ui/portrait.js';
+import { renderMenuPortalBg } from '../ui/portalbg.js';
+
 let lastTime = 0;
 
 export function mainLoop(timestamp) {
