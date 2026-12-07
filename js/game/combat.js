@@ -2,10 +2,69 @@
    8. SISTEMA DE DISPARO, ARMAS Y DAÑO A ENEMIGOS
    ===================================================================== */
 
-import { state, WEAPONS, ENEMY_SPECS, audio } from '../core/context.js';
+import { state, WEAPONS, ENEMY_SPECS, audio, canvas } from '../core/context.js';
 import { castWallRay } from './collision.js';
 import { addEventMessage, showBanner, updateHUD } from '../ui/hud.js';
 import { triggerGameOver } from '../ui/screens.js';
+// Tope de partículas 2D en pantalla para no degradar móviles
+const MAX_PARTICLES = 80;
+
+// Color de la salpicadura al morir según el arquetipo del enemigo
+const ENEMY_PARTICLE_COLORS = {
+    gromflomite: '#7dff5a',
+    zigerion: '#c86bff',
+    meeseeks: '#4fd8ff',
+    cronenberg: '#b6ff3c'
+};
+
+// Proyecta un punto del mundo a píxeles del canvas con la misma transformación
+// de cámara que el motor de raycasting (js/render/raycaster.js).
+function projectToScreen(wx, wy) {
+    const p = state.player;
+    const dirX = Math.cos(p.angle);
+    const dirY = Math.sin(p.angle);
+    const planeX = -dirY * 0.66;
+    const planeY = dirX * 0.66;
+    const sx = wx - p.x;
+    const sy = wy - p.y;
+    const invDet = 1.0 / (planeX * dirY - dirX * planeY);
+    const transformX = invDet * (dirY * sx - dirX * sy);
+    const transformY = invDet * (-planeY * sx + planeX * sy);
+    if (transformY <= 0.12) return null; // detrás del jugador
+    return {
+        x: (canvas.width / 2) * (1 + transformX / transformY),
+        y: canvas.height / 2,
+        scale: Math.min(3, 1 / transformY)
+    };
+}
+
+// Crea partículas 2D en pantalla alrededor de un punto del mundo (chispas de
+// impacto, salpicadura al morir u onda de portal). Nunca supera MAX_PARTICLES.
+export function spawnImpactParticles(x, y, color, count, speed) {
+    const pos = projectToScreen(x, y);
+    if (!pos) return;
+
+    const unit = canvas.height / 270; // px de referencia del render interno
+    for (let i = 0; i < count; i++) {
+        if (state.particles.length >= MAX_PARTICLES) state.particles.shift();
+        const ang = Math.random() * Math.PI * 2;
+        const v = speed * (0.35 + Math.random() * 0.65) * unit * pos.scale;
+        const life = 0.22 + Math.random() * 0.33;
+        state.particles.push({
+            x: pos.x,
+            y: pos.y,
+            vx: Math.cos(ang) * v,
+            vy: Math.sin(ang) * v * 0.7 - 25 * unit,
+            zOffset: (Math.random() - 0.5) * 8 * unit * pos.scale,
+            vz: 0, // velocidad vertical extra que va sumando la gravedad
+            color: color,
+            size: (1.5 + Math.random() * 2) * unit * pos.scale,
+            life: life,
+            maxLife: life
+        });
+    }
+}
+
 
 export function selectWeapon(idx) {
     if (idx < 0 || idx >= WEAPONS.length) return;
@@ -81,13 +140,9 @@ export function fireWeapon() {
             const offset = (i - (w.pellets - 1) / 2) * (w.spread / 2) + (Math.random() - 0.5) * 0.03;
             if (performHitscan(w.damage, 0, w.beamColor, offset)) anyHit = true;
         }
-        if (anyHit) {
-            // Precisión: un disparo de escopeta cuenta como UN acierto si al
-            // menos un perdigón impacta (antes sumaba 0,25 por perdigón).
-            state.stats.shotsHit++;
-            p.hitmarkerTimer = 0.18;
-            audio.playHitmarker();
-        }
+        // Precisión: un disparo de escopeta cuenta como UN acierto si al
+        // menos un perdigón impacta (antes sumaba 0,25 por perdigón).
+        if (anyHit) state.stats.shotsHit++;
     } else if (w.id === 2) {
         // Cañón de Portal Inestable (Proyectil físico explosivo)
         audio.playPortalCannon();
@@ -159,17 +214,23 @@ export function performHitscan(damage, randomSpread, beamColor, fixedAngleOffset
             ? Math.max(7, Math.round(damage * Math.min(1.15, 3.2 / Math.max(1.2, bestDist))))
             : damage;
         damageEnemy(hitEnemy, finalDmg);
-        if (state.player.weaponIndex === 0) {
-            state.stats.shotsHit++;
-            p.hitmarkerTimer = 0.16;
-            audio.playHitmarker();
-        }
+        // Chispas del color del rayo sobre el enemigo impactado
+        spawnImpactParticles(hitEnemy.x, hitEnemy.y, beamColor, 4, 80);
+        if (state.player.weaponIndex === 0) state.stats.shotsHit++;
         return true;
+
+    // Sin enemigo: chispas en el punto de la pared donde termina el rayo
+    spawnImpactParticles(
+        p.x + Math.cos(rayAngle) * wallDist,
+        p.y + Math.sin(rayAngle) * wallDist,
+        beamColor, 4, 60
+    );
     }
     return false;
 }
 
 export function damageEnemy(enemy, amount) {
+    const p = state.player;
     if (enemy.state === 'dead' || enemy.state === 'dying') return;
     enemy.hp -= amount;
     enemy.hitFlash = 0.14;
@@ -194,6 +255,19 @@ export function damageEnemy(enemy, amount) {
 
         st.kills++;
         st.score += points;
+
+        // Kill-confirm: hitmarker rojo, sonido propio, salpicadura y sacudida
+        // si es un jefe (sin destellos a pantalla completa)
+        p.hitmarkerKind = 'kill';
+        p.hitmarkerTimer = 0.24;
+        audio.playKillConfirm();
+        if (spec.isBoss) p.screenShake = Math.max(p.screenShake, 0.24);
+        spawnImpactParticles(
+            enemy.x, enemy.y,
+            ENEMY_PARTICLE_COLORS[enemy.type] || '#ffffff',
+            spec.isBoss ? 18 : 12,
+            spec.isBoss ? 150 : 110
+        );
         audio.playEnemyDeath(spec.isBoss);
         if (st.comboMultiplier > prevMultiplier) audio.playComboUp(st.comboMultiplier);
         addEventMessage(`¡${spec.name} derretido! (+${points} pts)`);
@@ -221,6 +295,15 @@ export function damageEnemy(enemy, amount) {
         checkLevelCleared();
         updateHUD();
     } else {
+
+        // Hitmarker graduado: naranja si el golpe es fuerte (> 60) o la escopeta
+        // está a quemarropa (perdigón de 20 o más). No pisa un kill-confirm vivo.
+        if (p.hitmarkerKind !== 'kill' || p.hitmarkerTimer <= 0) {
+            const crit = amount > 60 || (p.weaponIndex === 1 && amount >= 20);
+            p.hitmarkerKind = crit ? 'crit' : 'normal';
+            p.hitmarkerTimer = Math.max(p.hitmarkerTimer, p.weaponIndex === 1 ? 0.18 : 0.16);
+            audio.playHitmarker(crit);
+        }
         audio.playEnemyHurt();
     }
 }

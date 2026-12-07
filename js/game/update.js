@@ -2,10 +2,12 @@
    9. BUCLE DE ACTUALIZACIÓN (JUGADOR, IA ENEMIGA, PROYECTILES, PORTAL)
    ===================================================================== */
 
-import { state, Assets, DIFFICULTIES, LEVELS, ENEMY_SPECS, audio } from '../core/context.js';
+import { state, Assets, DIFFICULTIES, LEVELS, ENEMY_SPECS, audio, canvas } from '../core/context.js';
 import { isWall, canMoveTo, hasLineOfSight } from './collision.js';
-import { fireWeapon, damageEnemy, damagePlayer } from './combat.js';
-import { addEventMessage, showBanner, loadLevel, updateHUD, updateComboHUD } from '../ui/hud.js';
+import { fireWeapon, damageEnemy, damagePlayer, spawnImpactParticles } from './combat.js';
+import {
+    addEventMessage, showBanner, loadLevel, updateHUD, updateComboHUD
+} from '../ui/hud.js';
 import { triggerVictory } from '../ui/screens.js';
 
 export function updateGame(dt) {
@@ -145,6 +147,20 @@ export function updateGame(dt) {
             updateHUD();
         }
     }
+    // --- Actualizar partículas 2D (chispas, salpicaduras y ondas de portal) ---
+    const particleUnit = canvas.height / 270;
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) {
+            state.particles.splice(i, 1);
+            continue;
+        }
+        pt.vz += 320 * particleUnit * dt; // gravedad
+        pt.x += pt.vx * dt;
+        pt.y += (pt.vy + pt.vz) * dt;
+    }
+
 
     // --- Actualizar rayos visuales ---
     for (let i = state.beams.length - 1; i >= 0; i--) {
@@ -180,8 +196,6 @@ export function updateGame(dt) {
                     damageEnemy(e, pr.damage);
                     state.stats.shotsHit++;
                     pr.hitCounted = true;
-                    p.hitmarkerTimer = 0.2;
-                    audio.playHitmarker();
                     explodePortalOrb(pr, e.id);
                     hit = true;
                     break;
@@ -296,6 +310,8 @@ export function updateGame(dt) {
 }
 
 export function explodePortalOrb(pr, directHitId = -1) {
+    // Onda expansiva verde neón
+    spawnImpactParticles(pr.x, pr.y, '#39ff14', 20, 170);
     audio.playPortalBlast();
     let splashHit = false;
     for (const e of state.enemies) {

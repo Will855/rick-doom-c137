@@ -29,6 +29,7 @@ export const state = {
         switchAnim: 0,
         hitFlash: 0,
         pickupFlash: 0,
+        hitmarkerKind: 'normal', // 'normal' | 'crit' | 'kill'
         hitmarkerTimer: 0,
         shootFaceTimer: 0,
         hurtFaceTimer: 0,

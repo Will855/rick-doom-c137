@@ -10,6 +10,8 @@ export class SoundEngine {
         this.musicTimer = null;
         this.stepIndex = 0;
         this.noiseBuffer = null;
+        this.lastEnemyHurtTime = 0;
+        this.lastHitmarkerTime = 0;
     }
 
     init() {
@@ -158,27 +160,72 @@ export class SoundEngine {
         osc.stop(now + 0.35);
     }
 
-    // Hitmarker seco y satisfactorio
-    playHitmarker() {
+    // Hitmarker seco y satisfactorio (con tono agudo doble si el golpe es fuerte)
+    playHitmarker(crit = false) {
         if (!this.sfxEnabled || !this.ctx) return;
         const now = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(1800, now);
-        osc.frequency.exponentialRampToValueAtTime(900, now + 0.045);
-        gain.gain.setValueAtTime(0.18, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now);
-        osc.stop(now + 0.055);
+        // Desduplicar: los perdigones de la escopeta suenan como un solo impacto
+        if (now - this.lastHitmarkerTime < 0.06) return;
+        this.lastHitmarkerTime = now;
+
+        const freqs = crit ? [2200, 2900] : [1800];
+        freqs.forEach((f, i) => {
+            const t = now + i * 0.035;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(f, t);
+            osc.frequency.exponentialRampToValueAtTime(f * 0.5, t + 0.045);
+            gain.gain.setValueAtTime(crit ? 0.2 : 0.18, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + 0.055);
+        });
+    }
+
+    // Confirmación de baja: transitorio breve (40 ms) + sub-golpe a 90 Hz
+    playKillConfirm() {
+        if (!this.sfxEnabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        if (this.noiseBuffer) {
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = this.noiseBuffer;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(2400, now);
+            const nGain = this.ctx.createGain();
+            nGain.gain.setValueAtTime(0.22, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+            noise.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(this.ctx.destination);
+            noise.start(now);
+            noise.stop(now + 0.045);
+        }
+
+        const sub = this.ctx.createOscillator();
+        const sGain = this.ctx.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(90, now);
+        sub.frequency.exponentialRampToValueAtTime(45, now + 0.11);
+        sGain.gain.setValueAtTime(0.34, now);
+        sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        sub.connect(sGain);
+        sGain.connect(this.ctx.destination);
+        sub.start(now);
+        sub.stop(now + 0.13);
     }
 
     // Chillido alienígena al herir enemigo
     playEnemyHurt() {
         if (!this.sfxEnabled || !this.ctx) return;
         const now = this.ctx.currentTime;
+        // Desduplicar: los 5 perdigones de la escopeta no deben apilar 5 osciladores
+        if (now - this.lastEnemyHurtTime < 0.06) return;
+        this.lastEnemyHurtTime = now;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = 'sawtooth';
