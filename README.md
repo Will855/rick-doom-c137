@@ -16,47 +16,41 @@ El juego se carga con un unico `<script type="module" src="js/main.js">` y no us
 - Estado mutable unico (`js/core/state.js`): un solo objeto con `mode` (`menu`, `playing`, `paused`, `transition`, `gameover`, `victory`), jugador, enemigos, proyectiles, recolectables, rayos, particulas y estadisticas. Los modulos lo mutan en sitio; no hay inmutabilidad ni store reactivo.
 - Grafo de imports aciclico: `dom.js` solo depende de `assets.js` (`createOffscreen`); `loop.js` de `update.js`, `raycaster.js`, `viewmodel.js`, `portrait.js` y `portalbg.js`; `input.js` de `hud.js`, `combat.js` y `screens.js`; `update.js` y `combat.js` de `collision.js`, `hud.js` y `screens.js`. Esa propiedad es la que permite a `tools/build-single-file.mjs` ordenar los modulos topologicamente.
 
+El diagrama agrupa las dependencias por directorio: una flecha de `A` a `B` significa que algun modulo de `A` importa de algun modulo de `B`. La unica arista que no se dibuja es `context.js` → `game/levels.js` (las definiciones que reexporta el barril), porque cerraria un ciclo entre grupos; esta en la tabla de abajo.
+
 ```mermaid
-flowchart LR
-    MAIN["js/main.js"]
-    subgraph CORE["js/core"]
+%%{init: {'flowchart': {'nodeSpacing': 12, 'rankSpacing': 22}}}%%
+flowchart TB
+    MAIN["main.js"]
+    subgraph CORE["core/"]
+        LOOP["loop.js + input.js"]
         CTX["context.js"]
-        STATE["state.js y dom.js"]
-        LOOP["loop.js e input.js"]
+        DOM["state.js + dom.js"]
     end
-    subgraph GAME["js/game"]
-        LEVELS["levels.js"]
-        LOGIC["update.js, combat.js, collision.js"]
+    subgraph CAPAS["game/ + render/ + ui/"]
+        GAME["game/"]
+        RENDER["render/"]
+        UI["ui/"]
     end
-    subgraph RENDER["js/render"]
-        DRAW["raycaster.js y viewmodel.js"]
+    subgraph BASE["assets/ + audio/"]
+        ASSETS["assets/"]
+        AUDIO["audio/"]
     end
-    subgraph UI["js/ui"]
-        HUD["hud.js y screens.js"]
-        ANIM["portrait.js y portalbg.js"]
-    end
-    subgraph BASE["js/assets y js/audio"]
-        ASSETS["assets.js"]
-        AUDIO["sound-engine.js"]
-    end
-    MAIN --> ASSETS
     MAIN --> LOOP
-    MAIN --> HUD
-    MAIN --> ANIM
-    CTX --> STATE
-    CTX --> LEVELS
+    MAIN --> UI
+    MAIN --> ASSETS
+    LOOP --> GAME
+    LOOP --> RENDER
+    LOOP --> UI
+    LOOP --> CTX
+    GAME --> UI
+    GAME --> CTX
+    RENDER --> CTX
+    UI --> CTX
+    CTX --> DOM
+    DOM --> ASSETS
     CTX --> ASSETS
     CTX --> AUDIO
-    STATE --> ASSETS
-    LOOP --> CTX
-    LOOP --> LOGIC
-    LOOP --> DRAW
-    LOOP --> ANIM
-    LOGIC --> CTX
-    LOGIC --> HUD
-    DRAW --> CTX
-    HUD --> CTX
-    ANIM --> CTX
 ```
 
 | Modulo | Importa de | Responsabilidad |
@@ -265,7 +259,7 @@ Si dos modulos declararan el mismo nombre en el ambito superior, el build renomb
 - un `Math.random()` con semilla fija (xorshift32), para que la generacion de texturas y el spawn de enemigos consuman los mismos aleatorios en el mismo orden;
 - el pointer lock simulado y el audio desactivado, para eliminar ruido no determinista.
 
-Ademas comprueba que el build arranca con `file://` (justo el motivo de existir del empaquetado) y que ninguna variante produce errores de consola ni de pagina. Sale con codigo `0` solo si los 10 hashes coinciden; si no, imprime el motivo y sale con `1`. Requiere `playwright` con su Chromium; el test no instala nada. El original contra el que compara es un fichero monolitico externo al repositorio (`~/Downloads/rick_doom_dimensi_n_c_137.html`), asi que el test esta anclado a esa copia.
+Ademas comprueba que el build arranca con `file://` (justo el motivo de existir del empaquetado) y que ninguna variante produce errores de consola ni de pagina. Sale con codigo `0` solo si los 10 hashes coinciden, el snapshot de estado es igual en las tres variantes, el build arranca por `file://` y no hay ningun error de consola ni de pagina; si no, imprime el motivo y sale con `1`. No tiene controles negativos: no muta el codigo ni comprueba que el test falle a proposito, asi que un fallo solo se detecta si las tres variantes dejan de coincidir. Requiere `playwright` con su Chromium; el test no instala nada. El original contra el que compara es un fichero monolitico externo al repositorio (`~/Downloads/rick_doom_dimensi_n_c_137.html`), asi que el test esta anclado a esa copia.
 
 ---
 
