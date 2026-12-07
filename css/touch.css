@@ -1,0 +1,61 @@
+/* =====================================================================
+   CONTROLES TÁCTILES ADAPTATIVOS (SOLO DISPOSITIVOS TÁCTILES)
+   ===================================================================== */
+
+#touch-controls {
+    display: none;
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    z-index: 18;
+}
+
+.touch-pad {
+    display: grid;
+    grid-template-columns: repeat(3, 52px);
+    grid-template-rows: repeat(2, 52px);
+    gap: 6px;
+    pointer-events: auto;
+}
+
+.touch-actions {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    pointer-events: auto;
+}
+
+.touch-btn {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    background: rgba(12, 26, 20, 0.72);
+    border: 2px solid rgba(57, 255, 20, 0.75);
+    color: #39ff14;
+    font-weight: bold;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 12px rgba(0, 0, 0, 0.6);
+    touch-action: none;
+}
+
+.touch-btn.fire-btn {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: rgba(160, 20, 45, 0.75);
+    border-color: #ff476c;
+    color: #fff;
+    font-size: 13px;
+}
+
+.touch-btn:active {
+    background: rgba(57, 255, 20, 0.35);
+    transform: scale(0.95);
+}

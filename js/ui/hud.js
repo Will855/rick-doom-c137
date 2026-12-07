@@ -1,0 +1,134 @@
+/* =====================================================================
+   6. GESTIÓN DE MENSAJES, HUD Y CARGA DE NIVELES
+   ===================================================================== */
+
+import {
+    state, LEVELS, DIFFICULTIES, ENEMY_SPECS, WEAPONS,
+    hudHealth, hudWeaponName, hudAmmo, hudEnemies, hudScore, hudLevel,
+    hudDimName, eventLog, centerBanner, centerBannerText
+} from '../core/context.js';
+
+export function addEventMessage(text, type = 'normal') {
+    const div = document.createElement('div');
+    div.className = 'event-msg' + (type !== 'normal' ? ' ' + type : '');
+    div.textContent = text;
+    eventLog.appendChild(div);
+    while (eventLog.children.length > 3) {
+        eventLog.removeChild(eventLog.firstChild);
+    }
+    setTimeout(() => {
+        if (div.parentNode) div.parentNode.removeChild(div);
+    }, 4200);
+}
+
+export function showBanner(text, duration = 2600) {
+    centerBannerText.textContent = text;
+    centerBanner.style.display = 'block';
+    clearTimeout(showBanner._t);
+    showBanner._t = setTimeout(() => {
+        centerBanner.style.display = 'none';
+    }, duration);
+}
+
+export function loadLevel(idx, keepPlayerStats = true) {
+    const tpl = LEVELS[idx];
+    const diff = DIFFICULTIES[state.difficulty];
+    state.levelIndex = idx;
+    state.map = tpl.map.map(row => row.slice());
+    state.mapH = state.map.length;
+    state.mapW = state.map[0].length;
+    state.portalOpen = false;
+
+    // Localizar portal de salida (celda 5)
+    for (let y = 0; y < state.mapH; y++) {
+        for (let x = 0; x < state.mapW; x++) {
+            if (state.map[y][x] === 5) {
+                state.portalPos = { x: x + 0.5, y: y + 0.5, gx: x, gy: y };
+            }
+        }
+    }
+
+    // Posicionar jugador
+    state.player.x = tpl.start.x;
+    state.player.y = tpl.start.y;
+    state.player.angle = tpl.start.angle;
+    state.player.fireTimer = 0;
+    state.player.recoil = 0;
+    state.player.muzzleFlash = 0;
+    state.player.hitFlash = 0;
+
+    if (!keepPlayerStats) {
+        state.player.health = 100;
+        state.player.weaponIndex = 0;
+        state.player.ammo = { batteries: 10, portalFluid: 6 };
+        state.stats = { kills: 0, score: 0, shotsFired: 0, shotsHit: 0 };
+    } else {
+        // Pequeña bonificación al saltar de dimensión
+        state.player.health = Math.min(100, state.player.health + 25);
+        state.player.ammo.batteries += 4;
+        state.player.ammo.portalFluid += 2;
+    }
+
+    // Crear enemigos
+    state.enemies = tpl.enemies.map((e, i) => {
+        const spec = ENEMY_SPECS[e.type];
+        const hp = Math.round(spec.hp * diff.enemyHpMult);
+        return {
+            id: i,
+            type: e.type,
+            x: e.x,
+            y: e.y,
+            hp: hp,
+            maxHp: hp,
+            state: 'idle', // idle | chase | attack | dying | dead
+            animTime: Math.random() * 5,
+            attackTimer: 0.5 + Math.random() * 0.8,
+            attackFlash: 0,
+            hitFlash: 0,
+            deathTimer: 0,
+            alerted: false
+        };
+    });
+
+    // Crear recolectables
+    state.pickups = tpl.pickups.map(p => ({
+        type: p.type,
+        x: p.x,
+        y: p.y,
+        collected: false,
+        bobOffset: Math.random() * Math.PI * 2
+    }));
+
+    state.projectiles = [];
+    state.beams = [];
+    state.particles = [];
+
+    updateHUD();
+    showBanner(tpl.fullTitle, 2800);
+    addEventMessage(`Dimensión ${tpl.id}: ${tpl.name}. ¡Acaba con todos los aliens!`, 'alert');
+}
+
+export function updateHUD() {
+    const p = state.player;
+    const w = WEAPONS[p.weaponIndex];
+    const alive = state.enemies.filter(e => e.state !== 'dead' && e.state !== 'dying').length;
+
+    hudHealth.textContent = `${Math.max(0, Math.ceil(p.health))}%`;
+    hudHealth.classList.toggle('low', p.health <= 30);
+
+    hudWeaponName.textContent = w.name;
+    if (w.ammoType === 'infinite') {
+        hudAmmo.textContent = '∞';
+    } else {
+        hudAmmo.textContent = p.ammo[w.ammoType];
+    }
+
+    hudEnemies.textContent = alive;
+    hudScore.textContent = `PUNTOS: ${state.stats.score}`;
+    hudLevel.textContent = `NVL ${state.levelIndex + 1}/${LEVELS.length}`;
+    hudDimName.textContent = LEVELS[state.levelIndex].name;
+
+    document.querySelectorAll('.weapon-slot').forEach(el => {
+        el.classList.toggle('active', Number(el.dataset.w) === p.weaponIndex);
+    });
+}
