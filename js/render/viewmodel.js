@@ -31,6 +31,17 @@ export function renderOverlay2D() {
         ctx.restore();
     }
 
+    // 1b. Partículas 2D de impacto (chispas, salpicaduras y ondas de portal)
+    if (state.particles.length) {
+        ctx.save();
+        for (const pt of state.particles) {
+            ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife) * 0.9;
+            ctx.fillStyle = pt.color;
+            ctx.fillRect(pt.x - pt.size / 2, pt.y + pt.zOffset - pt.size / 2, pt.size, pt.size);
+        }
+        ctx.restore();
+    }
+
     // 2. Viewmodel del Arma en Primera Persona
     drawWeaponViewmodel(w, h, p, weapon);
 
@@ -55,19 +66,38 @@ export function renderOverlay2D() {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(cx - 1.5, cy - 1.5, 3, 3);
 
-    // Hitmarker diagonal al acertar
+    // Hitmarker diagonal al acertar, graduado según el golpe:
+    //   normal -> cruz amarilla de 12 px
+    //   crit   -> cruz naranja de 15 px (golpe fuerte o escopeta a quemarropa)
+    //   kill   -> cruz roja de 18 px con halo blanco y anillo verde (baja confirmada)
     if (p.hitmarkerTimer > 0) {
-        ctx.strokeStyle = '#ffea00';
-        ctx.lineWidth = 3;
-        ctx.shadowColor = '#ff3855';
-        ctx.shadowBlur = 10;
-        const hm = 12;
+        const kind = p.hitmarkerKind;
+        const hm = kind === 'kill' ? 18 : kind === 'crit' ? 15 : 12;
+        ctx.strokeStyle = kind === 'kill' ? '#ff2e55' : kind === 'crit' ? '#ff8800' : '#ffea00';
+        ctx.lineWidth = kind === 'kill' ? 4 : kind === 'crit' ? 3.5 : 3;
+        ctx.shadowColor = kind === 'kill' ? '#39ff14' : '#ff3855';
+        ctx.shadowBlur = kind === 'kill' ? 16 : 10;
         ctx.beginPath();
         ctx.moveTo(cx - hm, cy - hm); ctx.lineTo(cx - 4, cy - 4);
         ctx.moveTo(cx + hm, cy - hm); ctx.lineTo(cx + 4, cy - 4);
         ctx.moveTo(cx - hm, cy + hm); ctx.lineTo(cx - 4, cy + 4);
         ctx.moveTo(cx + hm, cy + hm); ctx.lineTo(cx + 4, cy + 4);
         ctx.stroke();
+
+        if (kind === 'kill') {
+            // Núcleo blanco de la cruz
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Anillo verde que se abre durante la confirmación
+            const ring = 12 + (0.24 - p.hitmarkerTimer) * 70;
+            ctx.strokeStyle = 'rgba(57, 255, 20, 0.85)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, ring, 0, Math.PI * 2);
+            ctx.stroke();
+        }
     }
     ctx.restore();
 

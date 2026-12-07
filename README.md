@@ -92,7 +92,8 @@ rick-doom-c137/
 │   └── ui/                    # hud.js, portrait.js, portalbg.js, screens.js
 ├── tools/
 │   ├── build-single-file.mjs  # empaqueta el juego en dist/rick-doom-c137.html
-│   ├── parity-test.mjs        # test de paridad original vs modular vs build
+│   ├── parity-test.mjs        # test de paridad modular vs build (original informativo)
+│   ├── gameplay-regression-test.mjs  # test de regresion del comportamiento nuevo
 │   └── bench.mjs              # banco de pruebas de rendimiento
 ├── docs/
 │   ├── auditoria-optimizacion.md
@@ -189,13 +190,13 @@ Los mapas son rejillas de celdas: 0 es suelo libre, 1 panel de la Ciudadela, 2 c
 
 | # | Dimension | Mapa | Enemigos | Recolectables |
 |---|---|---|---|---|
-| 1 | Prision de la Federacion Galactica | 16x16 | 8 (5 Gromflomitas, 3 Zigerions) | 6 |
-| 2 | La Ciudadela en Caos | 18x17 | 11 (4 Meeseeks, 4 Gromflomitas, 3 Zigerions) | 8 |
-| 3 | Apocalipsis Cronenberg | 18x17 | 11 (3 Mutantes Cronenberg, 3 Meeseeks, 3 Zigerions, 2 Gromflomitas) | 9 |
+| 1 | Prision de la Federacion Galactica | 16x16 | 8 (5 Gromflomitas, 3 Zigerions) | 5 |
+| 2 | La Ciudadela en Caos | 18x17 | 12 (4 Meeseeks, 4 Gromflomitas, 3 Zigerions, 1 Mutante Cronenberg) | 8 |
+| 3 | Apocalipsis Cronenberg | 18x17 | 10 (2 Mutantes Cronenberg, 4 Meeseeks, 1 Zigerion, 3 Gromflomitas) | 9 |
 
 ### 4.2 Armas
 
-El jugador empieza con 10 baterias y 6 unidades de fluido de portal. La escopeta y el canon gastan municion; si se dispara sin ella, el juego avisa y vuelve a la pistola.
+El jugador empieza con 6 baterias y 2 unidades de fluido de portal. La escopeta y el canon gastan municion: no se pueden elegir sin municion (el juego avisa y marca la ranura) y, si se dispara sin ella, vuelve a la pistola.
 
 | Arma | Municion | Cadencia | Dano | Comportamiento |
 |---|---|---|---|---|
@@ -211,17 +212,23 @@ La IA (`update.js`) es una maquina de estados `idle`, `chase`, `attack`, `dying`
 |---|---|---|---|---|---|---|---|
 | Gromflomita | 65 | 1,75 | 7,5 | 1,55 s | 10 | 150 | Proyectil verde a 6,2 u/s |
 | Zigerion | 55 | 2,55 | 6,5 | 1,20 s | 12 | 200 | Proyectil morado a 7,4 u/s |
-| Meeseeks Enloquecido | 48 | 3,25 | 1,05 | 0,85 s | 14 | 180 | Cuerpo a cuerpo |
+| Meeseeks Enloquecido | 58 | 3,45 | 1,05 | 0,85 s | 14 | 180 | Cuerpo a cuerpo |
 | Mutante Cronenberg (jefe) | 210 | 1,45 | 8,5 | 1,75 s | 20 | 500 | Proyectil acido a 5,8 u/s |
 
-Al morir, cada enemigo suma sus puntos y puede soltar un recolectable: 28 % de municion, 24 % de salud y 48 % nada.
+Al morir, cada enemigo suma sus puntos (multiplicados por el combo) y puede soltar un recolectable: 28 % de municion, 24 % de salud (35 % si el jugador tiene menos del 35 % de vida) y el resto nada; un Mutante Cronenberg suelta siempre una Semilla Mega o municion + salud. El Canon de Portal se auto-dana con el 40 % de su salpicadura (18 puntos) si el jugador esta a menos de 1,8 unidades de la explosion.
 
 ### 4.4 Portal, HUD y retrato
 
-- **Portal verde**: cuando no queda ningun enemigo vivo, `checkLevelCleared()` convierte la celda 5 en 6, activa la textura animada y muestra el banner. Al entrar a menos de 1,15 unidades empieza una transicion de 1,25 s con vortice, 500 puntos y la carga de la siguiente dimension con +25 de salud, +4 baterias y +2 de fluido de portal. Tras la tercera dimension se muestra la pantalla de victoria.
-- **Recolectables**: frasco curativo (+25 de salud, no se recoge con la salud al maximo), bateria de microverso (+5 baterias, +2 fluido) y semilla mega (+15 de salud, +3 y +3).
+- **Portal verde**: cuando no queda ningun enemigo vivo, `checkLevelCleared()` convierte la celda 5 en 6, activa la textura animada y muestra el banner. Al entrar a menos de 1,15 unidades empieza una transicion de 1,25 s con vortice, 500 puntos mas el bonus de extraccion y la carga de la siguiente dimension con +25 de salud, +2 baterias y +1 de fluido de portal. Tras la tercera dimension se muestra la pantalla de victoria.
+- **Recolectables**: frasco curativo (+25 de salud, no se recoge con la salud al maximo), bateria de microverso (+4 baterias, +1 fluido) y semilla mega (+15 de salud, +2 y +2).
 - **HUD en DOM**: salud, arma, municion, enemigos vivos, puntos, nivel y nombre de la dimension, mas un registro de eventos con un maximo de 3 mensajes que duran 4,2 s, un banner central y tres ranuras de arma que se pueden pulsar. El minimapa se dibuja en el canvas y parpadea en el portal abierto.
 - **Retrato de Rick**: `renderRickPortrait()` redibuja cada frame un canvas de 64x64 con vectores. Las pupilas miran a los lados con el tiempo, la cara cambia con la salud (rasgunos por debajo de 65 y 35, tirita por debajo de 35), muestra una mueca al recibir dano, una sonrisa maniaca al disparar y ojos en X al morir.
+
+### 4.5 Combo, bonus de extraccion y reequilibrio
+
+- **Combo / Frenesí C-137**: cada baja renueva una ventana de 4,5 s y sube el multiplicador de puntos (x1,0 → x1,5 → x2,0 → x2,5 → x3,0 con 8 bajas encadenadas). El HUD muestra el multiplicador y una barra de decaimiento, y Rick pasa a la expresion de euforia a partir de x2,0. La racha se reinicia al cargar cada dimension.
+- **Bonus de Extracción Rápida**: al morir el ultimo enemigo arranca una cuenta atras de 12 s; entrar al portal con tiempo da de +300 a +0 puntos (lineal) y elimina la caminata plana hasta la salida.
+- **Reequilibrio**: menos municion inicial y por pickup (6/2 al empezar, +4/+1 por bateria, +2/+2 por mega, +2/+1 al saltar de dimension), un Mutante Cronenberg en la dimension 2, un Jefe Final Guardian con +40 % de vida en la dimension 3 y Meeseeks a 58 de vida. Detalle y justificacion en [`docs/propuesta-recompensa-dopamina.md`](docs/propuesta-recompensa-dopamina.md).
 
 ---
 
@@ -230,7 +237,8 @@ Al morir, cada enemigo suma sus puntos y puede soltar un recolectable: 28 % de m
 | Comando | Para que sirve |
 |---|---|
 | `node tools/build-single-file.mjs` | Empaqueta el juego en `dist/rick-doom-c137.html` (145.864 bytes, 4.234 lineas) |
-| `node tools/parity-test.mjs` | Comprueba que original, modular y build renderizan exactamente lo mismo |
+| `node tools/parity-test.mjs` | Comprueba que modular y build renderizan exactamente lo mismo (el original se compara de forma informativa) |
+| `node tools/gameplay-regression-test.mjs` | Verifica el comportamiento nuevo (combo, particulas, bonus de extraccion, municion, auto-dano) y la paridad modular ↔ build |
 | `node tools/bench.mjs [--out results.json]` | Mide el coste por frame y por fase con Playwright y Chromium headless |
 | `python3 -m http.server 8000` | Sirve la version modular en local (los modulos ES no cargan por `file://`) |
 
@@ -259,7 +267,7 @@ Si dos modulos declararan el mismo nombre en el ambito superior, el build renomb
 - un `Math.random()` con semilla fija (xorshift32), para que la generacion de texturas y el spawn de enemigos consuman los mismos aleatorios en el mismo orden;
 - el pointer lock simulado y el audio desactivado, para eliminar ruido no determinista.
 
-Ademas comprueba que el build arranca con `file://` (justo el motivo de existir del empaquetado) y que ninguna variante produce errores de consola ni de pagina. Sale con codigo `0` solo si los 10 hashes coinciden, el snapshot de estado es igual en las tres variantes, el build arranca por `file://` y no hay ningun error de consola ni de pagina; si no, imprime el motivo y sale con `1`. No tiene controles negativos: no muta el codigo ni comprueba que el test falle a proposito, asi que un fallo solo se detecta si las tres variantes dejan de coincidir. Requiere `playwright` con su Chromium; el test no instala nada. El original contra el que compara es un fichero monolitico externo al repositorio (`~/Downloads/rick_doom_dimensi_n_c_137.html`), asi que el test esta anclado a esa copia.
+Ademas comprueba que el build arranca con `file://` (justo el motivo de existir del empaquetado) y que ninguna variante produce errores de consola ni de pagina. Sale con codigo `0` solo si los 10 hashes coinciden entre modular y build, el snapshot de estado es igual en ambas, el build arranca por `file://` y no hay ningun error de consola ni de pagina; si no, imprime el motivo y sale con `1`. La comparacion con el original es informativa (el juego cambio con el Top 5 de `docs/propuesta-recompensa-dopamina.md`); con `--strict-original` vuelve a exigir las tres variantes y con `--no-original` se omite el monolito. `tools/gameplay-regression-test.mjs` reutiliza la misma inyeccion determinista para probar el comportamiento nuevo y la paridad modular ↔ build. No tiene controles negativos: no muta el codigo ni comprueba que el test falle a proposito, asi que un fallo solo se detecta si las tres variantes dejan de coincidir. Requiere `playwright` con su Chromium; el test no instala nada. El original contra el que compara es un fichero monolitico externo al repositorio (`~/Downloads/rick_doom_dimensi_n_c_137.html`), asi que el test esta anclado a esa copia.
 
 ---
 
@@ -307,19 +315,17 @@ Si el dispositivo tiene soporte tactil, al iniciar la partida aparecen en pantal
 
 ## 7. Bugs Conocidos y Limites Actuales
 
-Los defectos preexistentes estan documentados en [`docs/bugs-conocidos.md`](https://github.com/Will855/rick-doom-c137/blob/main/docs/bugs-conocidos.md). No se ha corregido ninguno: la modularizacion fue una reubicacion mecanica de codigo, sin cambios de logica, y el test de paridad exige que las tres variantes se comporten igual.
+Los defectos preexistentes estan documentados en [`docs/bugs-conocidos.md`](https://github.com/Will855/rick-doom-c137/blob/main/docs/bugs-conocidos.md). El Top 5 de la propuesta de recompensa arreglo los bugs **#1, #2, #3, #4 y #7**; quedan pendientes el #5 y el #6.
 
-| # | Gravedad | Resumen |
-|---|---|---|
-| 1 | Grave | `performHitscan` puede golpear enemigos a traves de las esquinas de muro |
-| 2 | Media | Se puede cambiar a un arma sin municion |
-| 3 | Media | La precision de la pantalla final mezcla unidades distintas |
-| 4 | Media | La musica sigue sonando en la pantalla de fin de partida |
-| 5 | Baja | La textura del portal sobrescribe permanentemente la celda 6 |
-| 6 | Baja | `handleResize()` ignora `devicePixelRatio` |
-| 7 | Rara | Los enemigos a menos de 0,1 unidades del jugador no son alcanzables por hitscan |
-
-El mas serio es el primero: `castWallRay()` devuelve la distancia a la pared a lo largo del rayo, pero `performHitscan` compara ese valor con la distancia radial de cada enemigo. Con el jugador pegado a una pared, un enemigo situado justo detras de una esquina puede tener distancia radial menor que la del muro y recibir el impacto a traves de la pared, con la pistola laser y con la escopeta. La correccion propuesta es proyectar la distancia del enemigo sobre el rayo (`dist * Math.cos(angDiff)`) antes de comparar.
+| # | Gravedad | Resumen | Estado |
+|---|---|---|---|
+| 1 | Grave | `performHitscan` puede golpear enemigos a traves de las esquinas de muro | Arreglado |
+| 2 | Media | Se puede cambiar a un arma sin municion | Arreglado |
+| 3 | Media | La precision de la pantalla final mezcla unidades distintas | Arreglado |
+| 4 | Media | La musica sigue sonando en la pantalla de fin de partida | Arreglado |
+| 5 | Baja | La textura del portal sobrescribe permanentemente la celda 6 | Pendiente |
+| 6 | Baja | `handleResize()` ignora `devicePixelRatio` | Pendiente |
+| 7 | Rara | Los enemigos a menos de 0,1 unidades del jugador no son alcanzables por hitscan | Arreglado |
 
 Limites actuales: el juego no tiene guardado de partida ni selector de nivel, y el rendimiento en movil de gama baja esta al borde del presupuesto de 60 fps (seccion 2).
 

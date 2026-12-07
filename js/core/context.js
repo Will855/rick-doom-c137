@@ -6,7 +6,7 @@
 // Existe para que ningun modulo tenga que importar a otro y crear
 // cadenas de imports circulares.
 
-export { state } from './state.js';
+export { state, resetCombo } from './state.js';
 
 export {
     dom,
@@ -30,6 +30,12 @@ export {
     hudScore,
     hudLevel,
     hudDimName,
+    hudCombo,
+    hudComboText,
+    hudComboBar,
+    extractionBonus,
+    extractionBonusText,
+    rickPortraitBox,
     eventLog,
     centerBanner,
     centerBannerText,

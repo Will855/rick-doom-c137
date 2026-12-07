@@ -3,9 +3,23 @@
 // parity-test.mjs
 // -----------------------------------------------------------------------------
 // Comprueba que la version MODULAR del juego y el BUILD de un solo fichero
-// renderizan EXACTAMENTE igual que el ORIGINAL monolítico.
+// renderizan EXACTAMENTE igual (paridad modular <-> build, obligatoria).
 //
-// Se levantan tres servidores http estáticos (localhost, puertos distintos):
+// Además ejecuta el mismo escenario contra el ORIGINAL monolítico congelado en
+// /home/parz7val/Downloads y muestra la comparación de hashes. Desde los
+// cambios funcionales del Top 5 (docs/propuesta-recompensa-dopamina.md) el
+// juego ya no es el mismo, así que la comparación contra el original es
+// INFORMATIVA: informa de qué columnas difieren, pero no hace fallar el test.
+//
+// Opciones:
+//   node tools/parity-test.mjs                    modular <-> build estricto;
+//                                                 original solo informativo
+//   node tools/parity-test.mjs --strict-original  las tres variantes deben
+//                                                 coincidir (comportamiento
+//                                                 anterior a los cambios)
+//   node tools/parity-test.mjs --no-original      no ejecuta el original
+//
+// Se levantan hasta tres servidores http estáticos (localhost, puertos distintos):
 //   1. el ORIGINAL, servido tal cual desde /home/parz7val/Downloads
 //   2. la versión MODULAR del repo (index.html + css/ + js/)
 //   3. el BUILD (dist/rick-doom-c137.html)
@@ -30,8 +44,14 @@
 // con el ratón), se avanzan frames y se capturan los canvas otra vez. Se
 // comparan los sha256 de los PNG y un snapshot del estado del DOM.
 //
-// Uso:  node tools/parity-test.mjs
-// Sale con codigo 0 solo si las tres variantes coinciden y no hay errores.
+// Uso:  node tools/parity-test.mjs [--strict-original | --no-original]
+// Sale con codigo 0 solo si modular y build coinciden, el build arranca por
+// file:// y no hay errores de consola ni de pagina (y, con --strict-original,
+// si además el original coincide con ambos).
+//
+// Este modulo exporta sus utilidades (reloj virtual, PRNG con semilla, servidor
+// estatico, navegador y capturas) para que tools/gameplay-regression-test.mjs
+// reutilice exactamente la misma inyeccion determinista.
 // =============================================================================
 
 import http from 'node:http';
@@ -41,12 +61,12 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ORIGINAL_FILE = '/home/parz7val/Downloads/rick_doom_dimensi_n_c_137.html';
-const BUILD_FILE = path.join(ROOT, 'dist', 'rick-doom-c137.html');
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const ORIGINAL_FILE = '/home/parz7val/Downloads/rick_doom_dimensi_n_c_137.html';
+export const BUILD_FILE = path.join(ROOT, 'dist', 'rick-doom-c137.html');
 
-const VIEWPORT = { width: 1280, height: 720 };
-const CANVAS_IDS = ['game-canvas', 'portal-bg-canvas', 'rick-canvas'];
+export const VIEWPORT = { width: 1280, height: 720 };
+export const CANVAS_IDS = ['game-canvas', 'portal-bg-canvas', 'rick-canvas'];
 
 const MIME = {
     '.html': 'text/html; charset=utf-8',
@@ -63,7 +83,7 @@ const MIME = {
 // Script de inicialización (idéntico para las tres variantes)
 // ---------------------------------------------------------------------------
 
-const INIT_SCRIPT = `(() => {
+export const INIT_SCRIPT = `(() => {
     // ---- reloj virtual: cada frame avanza exactamente 1/60 s ----
     let vnow = 0;
     let pending = [];
@@ -128,7 +148,7 @@ const INIT_SCRIPT = `(() => {
 // Servidor http estático
 // ---------------------------------------------------------------------------
 
-function startServer(root, indexFile, preferredPort) {
+export function startServer(root, indexFile, preferredPort) {
     return new Promise((resolve, reject) => {
         const server = http.createServer((req, res) => {
             let urlPath;
@@ -179,20 +199,20 @@ function startServer(root, indexFile, preferredPort) {
 // Utilidades
 // ---------------------------------------------------------------------------
 
-function sha256(data) {
+export function sha256(data) {
     return crypto.createHash('sha256').update(data).digest('hex');
 }
 
-function short(hash) {
+export function short(hash) {
     return hash.slice(0, 16);
 }
 
-function step(page, frames) {
+export function step(page, frames) {
     return page.evaluate((n) => window.__stepFrames(n), frames);
 }
 
 /** Captura el contenido real de los canvas como PNG (toDataURL). */
-async function captureCanvases(page) {
+export async function captureCanvases(page) {
     return await page.evaluate((ids) => {
         const out = {};
         for (const id of ids) {
@@ -204,14 +224,14 @@ async function captureCanvases(page) {
 }
 
 /** Captura PNG del elemento #game-canvas tal y como se ve en pantalla. */
-async function captureElement(page) {
+export async function captureElement(page) {
     await page.evaluate(() => window.__freezeAnimations());
     const buf = await page.locator('#game-canvas').screenshot({ animations: 'disabled' });
     return buf;
 }
 
 /** Snapshot del estado del juego expuesto en el DOM. */
-async function snapshotState(page) {
+export async function snapshotState(page) {
     return await page.evaluate(() => {
         const t = (id) => {
             const e = document.getElementById(id);
@@ -257,7 +277,7 @@ async function snapshotState(page) {
 // Escenario (idéntico para las tres variantes)
 // ---------------------------------------------------------------------------
 
-const PHASES = [
+export const PHASES = [
     { name: 'avanzar (W)', keys: ['w'], frames: 24 },
     { name: 'strafe izquierda (A)', keys: ['a'], frames: 24 },
     { name: 'strafe derecha (D)', keys: ['d'], frames: 24 },
@@ -268,7 +288,7 @@ const PHASES = [
     { name: 'girar con teclado (Q)', keys: ['q'], frames: 24 }
 ];
 
-async function runScenario(browser, variant) {
+export async function runScenario(browser, variant) {
     const context = await browser.newContext({
         viewport: VIEWPORT,
         deviceScaleFactor: 1,
@@ -341,7 +361,7 @@ async function runScenario(browser, variant) {
  * Se usa como respaldo cuando la version que pide la libreria no esta
  * instalada (no se descarga nada: el test no instala dependencias).
  */
-function findInstalledChromium() {
+export function findInstalledChromium() {
     const cache = path.join(process.env.HOME || '/root', '.cache', 'ms-playwright');
     if (!fs.existsSync(cache)) return null;
     const patterns = [
@@ -365,7 +385,7 @@ function findInstalledChromium() {
     return found[0].bin;
 }
 
-async function launchBrowser(chromium) {
+export async function launchBrowser(chromium) {
     const opts = {
         headless: true,
         args: [
@@ -397,7 +417,7 @@ async function launchBrowser(chromium) {
  * por CORS. El build deshace esa dependencia, así que el fichero generado
  * tiene que arrancar con doble clic. Esta comprobación lo verifica.
  */
-async function checkFileProtocol(browser) {
+export async function checkFileProtocol(browser) {
     const problems = [];
     const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 });
     const page = await context.newPage();
@@ -425,8 +445,11 @@ async function checkFileProtocol(browser) {
 // Programa principal
 // ---------------------------------------------------------------------------
 
-async function main() {
-    // El build se regenera siempre: asi la variante "build" reflects el estado
+export async function main(argv = process.argv.slice(2)) {
+    const strictOriginal = argv.includes('--strict-original');
+    const noOriginal = argv.includes('--no-original');
+
+    // El build se regenera siempre: asi la variante "build" refleja el estado
     // actual de los fuentes y el test no puede pasar con un dist/ obsoleto.
     console.log('Generando el build de un solo fichero...');
     const buildRun = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'build-single-file.mjs')],
@@ -446,24 +469,42 @@ async function main() {
         return 1;
     }
 
-    const variants = [
-        { key: 'original', nombre: 'ORIGINAL (monolito)', url: null },
-        { key: 'modular', nombre: 'MODULAR (index.html + css/ + js/)', url: null },
-        { key: 'build', nombre: 'BUILD (dist/rick-doom-c137.html)', url: null }
-    ];
+    const originalAvailable = fs.existsSync(ORIGINAL_FILE);
+    if (strictOriginal && !originalAvailable) {
+        console.error('ERROR: --strict-original pide comparar contra ' + ORIGINAL_FILE + ', que no existe.');
+        return 1;
+    }
+    const runOriginal = !noOriginal && originalAvailable;
 
-    const s1 = await startServer('/home/parz7val/Downloads', 'rick_doom_dimensi_n_c_137.html', 8791);
+    const variants = [];
+    if (runOriginal) variants.push({ key: 'original', nombre: 'ORIGINAL (monolito)', url: null });
+    variants.push({ key: 'modular', nombre: 'MODULAR (index.html + css/ + js/)', url: null });
+    variants.push({ key: 'build', nombre: 'BUILD (dist/rick-doom-c137.html)', url: null });
+    if (!runOriginal) {
+        console.log(noOriginal
+            ? 'Original: omitido (--no-original).'
+            : 'Original: no se encuentra ' + ORIGINAL_FILE + '; se omite la comparación con el monolito.');
+        console.log('');
+    }
+
+    const s1 = runOriginal
+        ? await startServer('/home/parz7val/Downloads', 'rick_doom_dimensi_n_c_137.html', 8791)
+        : null;
     const s2 = await startServer(ROOT, 'index.html', 8792);
     const s3 = await startServer(path.join(ROOT, 'dist'), 'rick-doom-c137.html', 8793);
 
-    variants[0].url = 'http://127.0.0.1:' + s1.port + '/';
-    variants[1].url = 'http://127.0.0.1:' + s2.port + '/';
-    variants[2].url = 'http://127.0.0.1:' + s3.port + '/';
+    const urlOf = (v, port) => { v.url = 'http://127.0.0.1:' + port + '/'; };
+    for (const v of variants) {
+        if (v.key === 'original') urlOf(v, s1.port);
+        else if (v.key === 'modular') urlOf(v, s2.port);
+        else urlOf(v, s3.port);
+    }
 
     console.log('Servidores levantados:');
-    console.log('  original -> ' + variants[0].url + '  (puerto ' + s1.port + ')');
-    console.log('  modular  -> ' + variants[1].url + '  (puerto ' + s2.port + ')');
-    console.log('  build    -> ' + variants[2].url + '  (puerto ' + s3.port + ')');
+    for (const v of variants) {
+        const port = v.key === 'original' ? s1.port : v.key === 'modular' ? s2.port : s3.port;
+        console.log('  ' + v.key.padEnd(8) + ' -> ' + v.url + '  (puerto ' + port + ')');
+    }
     console.log('');
 
     const browser = await launchBrowser(chromium);
@@ -483,7 +524,7 @@ async function main() {
         console.log('   ' + (fileProblems.length ? 'FALLO: ' + fileProblems.join(' | ') : 'OK'));
     } finally {
         await browser.close();
-        s1.server.close();
+        if (s1) s1.server.close();
         s2.server.close();
         s3.server.close();
     }
@@ -517,17 +558,51 @@ async function main() {
     for (const r of rows) console.log(line(cols.map(c => r[c] ?? '')));
 
     // --- Comparacion ---
+    const byKey = new Map(rows.map(r => [r.variante, r]));
+    const modular = byKey.get('modular');
+    const build = byKey.get('build');
+    const original = byKey.get('original');
+
     const problems = [];
-    for (const col of cols.slice(1)) {
-        const values = rows.map(r => r[col]);
-        const unicos = new Set(values);
-        if (unicos.size !== 1) {
-            problems.push('hashes distintos en "' + col + '": ' + values.map((v, i) =>
-                rows[i].variante + '=' + v).join(', '));
+    const diffColumns = (a, b) => cols.slice(1).filter(c => a[c] !== b[c]);
+
+    // 1) Paridad obligatoria: modular <-> build
+    const mbDiff = diffColumns(modular, build);
+    for (const col of mbDiff) {
+        problems.push('hashes distintos entre modular y build en "' + col + '": modular=' +
+            modular[col] + ', build=' + build[col]);
+    }
+
+    // 2) Original: informativo (o estricto con --strict-original)
+    if (original) {
+        const omDiff = diffColumns(original, modular);
+        if (omDiff.length) {
+            const msg = 'el original difiere de la version modular en ' + omDiff.length +
+                ' columna(s): ' + omDiff.join(', ');
+            if (strictOriginal) {
+                for (const col of omDiff) {
+                    problems.push('hashes distintos en "' + col + '": original=' + original[col] +
+                        ', modular=' + modular[col] + ', build=' + build[col]);
+                }
+            } else {
+                console.log('\n=== COMPARACION CON EL ORIGINAL (informativa) ===');
+                console.log('  ' + msg);
+                console.log('  Es lo esperado: el juego cambio de forma deliberada con el Top 5 de');
+                console.log('  docs/propuesta-recompensa-dopamina.md (combo, particulas, bonus de');
+                console.log('  extraccion, reequilibrio y bugs de flujo). El original es una copia');
+                console.log('  congelada anterior a esos cambios. La paridad que se exige es');
+                console.log('  modular <-> build. Usa --strict-original para exigir las tres.');
+            }
+        } else {
+            console.log('\n=== COMPARACION CON EL ORIGINAL (informativa) ===');
+            console.log('  El original coincide con la version modular en todas las columnas.');
         }
     }
+
     for (const p of fileProblems) problems.push(p);
     for (const r of results) {
+        // Los errores del original no son nuestros (es una copia congelada)
+        if (r.key === 'original' && !strictOriginal) continue;
         if (r.consoleErrors.length) {
             problems.push(r.key + ': ' + r.consoleErrors.length + ' error(es) de consola: ' +
                 r.consoleErrors.join(' | '));
@@ -539,8 +614,9 @@ async function main() {
     }
 
     // Detalle del snapshot si no coincide
-    const ref = results[0];
-    for (const r of results.slice(1)) {
+    const ref = results.find(r => r.key === 'modular');
+    for (const r of results) {
+        if (r.key !== 'build') continue;
         const a = JSON.stringify(ref.gameState, null, 2);
         const b = JSON.stringify(r.gameState, null, 2);
         if (a !== b) {
@@ -562,13 +638,22 @@ async function main() {
     }
 
     console.log('=== RESULTADO: OK ===');
-    console.log('  Las tres variantes (original, modular y build) renderizan identico,');
-    console.log('  comparten el mismo estado y no producen ningun error de consola.');
+    console.log('  La version modular y el build renderizan identico, comparten el mismo');
+    console.log('  estado, el build arranca con file:// y no producen ningun error de consola.');
+    if (original && !strictOriginal) {
+        console.log('  (La comparacion con el original es informativa: el juego cambio.)');
+    }
     return 0;
 }
 
-main().then((code) => process.exit(code)).catch((err) => {
-    console.error('ERROR EN EL TEST DE PARIDAD:');
-    console.error(err && err.stack ? err.stack : err);
-    process.exit(1);
-});
+// Solo se ejecuta si el modulo es el punto de entrada (los tests lo importan
+// para reutilizar el reloj virtual, el PRNG con semilla y las utilidades).
+const isMain = !!process.argv[1] &&
+    path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (isMain) {
+    main().then((code) => process.exit(code)).catch((err) => {
+        console.error('ERROR EN EL TEST DE PARIDAD:');
+        console.error(err && err.stack ? err.stack : err);
+        process.exit(1);
+    });
+}

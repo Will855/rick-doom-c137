@@ -2,10 +2,12 @@
    9. BUCLE DE ACTUALIZACIÓN (JUGADOR, IA ENEMIGA, PROYECTILES, PORTAL)
    ===================================================================== */
 
-import { state, Assets, DIFFICULTIES, LEVELS, ENEMY_SPECS, audio } from '../core/context.js';
+import { state, Assets, DIFFICULTIES, LEVELS, ENEMY_SPECS, audio, canvas } from '../core/context.js';
 import { isWall, canMoveTo, hasLineOfSight } from './collision.js';
-import { fireWeapon, damageEnemy, damagePlayer } from './combat.js';
-import { addEventMessage, showBanner, loadLevel, updateHUD } from '../ui/hud.js';
+import { fireWeapon, damageEnemy, damagePlayer, spawnImpactParticles } from './combat.js';
+import {
+    addEventMessage, showBanner, loadLevel, updateHUD, updateComboHUD, updateExtractionHUD
+} from '../ui/hud.js';
 import { triggerVictory } from '../ui/screens.js';
 
 export function updateGame(dt) {
@@ -94,15 +96,43 @@ export function updateGame(dt) {
     p.hurtFaceTimer = Math.max(0, p.hurtFaceTimer - dt);
     p.screenShake = Math.max(0, p.screenShake - dt * 1.8);
 
+    // --- Combo / Frenesí C-137: la racha decae con el tiempo ---
+    if (state.stats.comboTimer > 0) {
+        state.stats.comboTimer -= dt;
+        if (state.stats.comboTimer <= 0) {
+            state.stats.comboTimer = 0;
+            state.stats.comboCount = 0;
+            state.stats.comboMultiplier = 1.0;
+            updateHUD();
+        }
+        updateComboHUD();
+    }
+
+    // --- Bonus de Extracción Rápida: la cuenta atrás corre con el portal abierto ---
+    if (state.extraction.active) {
+        state.extraction.timer = Math.max(0, state.extraction.timer - dt);
+        updateExtractionHUD();
+    }
+
     // --- Comprobar entrada al Portal Verde de salida ---
     if (state.portalOpen) {
         const distToPortal = Math.hypot(p.x - state.portalPos.x, p.y - state.portalPos.y);
         if (distToPortal < 1.15) {
+            // Bonus según lo que quede de la cuenta atrás (de +300 a +0)
+            const ext = state.extraction;
+            const bonus = ext.active ? Math.round(ext.bonusMax * ext.timer / ext.maxTime) : 0;
+            ext.active = false;
+            state.stats.extractionBonus = bonus;
+            state.stats.score += 500 + bonus;
+            if (bonus > 0) {
+                addEventMessage(`¡Extracción rápida! +${bonus} pts`, 'alert');
+            }
             audio.playPortalEnter();
             state.mode = 'transition';
             state.transitionTimer = 1.25;
-            state.stats.score += 500;
             showBanner('SALTANDO DE DIMENSIÓN...', 1200);
+            updateHUD();
+            updateExtractionHUD();
             return;
         }
     }
@@ -117,13 +147,13 @@ export function updateGame(dt) {
                 p.health = Math.min(p.maxHealth, p.health + 25);
                 addEventMessage('Recogiste Frasco de Fluido Curativo (+25 Salud)');
             } else if (item.type === 'ammo') {
-                p.ammo.batteries += 5;
-                p.ammo.portalFluid += 2;
+                p.ammo.batteries += 4;
+                p.ammo.portalFluid += 1;
                 addEventMessage('¡Wubba Lubba Dub-Dub! Recogiste Batería de Microverso (+Munición)');
             } else if (item.type === 'mega') {
                 p.health = Math.min(p.maxHealth, p.health + 15);
-                p.ammo.batteries += 3;
-                p.ammo.portalFluid += 3;
+                p.ammo.batteries += 2;
+                p.ammo.portalFluid += 2;
                 state.stats.score += 300;
                 addEventMessage('¡Semilla Mega absorbida! (+300 pts y energía)', 'alert');
             }
@@ -132,6 +162,20 @@ export function updateGame(dt) {
             audio.playPickup();
             updateHUD();
         }
+    }
+
+    // --- Actualizar partículas 2D (chispas, salpicaduras y ondas de portal) ---
+    const particleUnit = canvas.height / 270;
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) {
+            state.particles.splice(i, 1);
+            continue;
+        }
+        pt.vz += 320 * particleUnit * dt; // gravedad
+        pt.x += pt.vx * dt;
+        pt.y += (pt.vy + pt.vz) * dt;
     }
 
     // --- Actualizar rayos visuales ---
@@ -167,8 +211,7 @@ export function updateGame(dt) {
                 if (Math.hypot(e.x - pr.x, e.y - pr.y) < 0.52) {
                     damageEnemy(e, pr.damage);
                     state.stats.shotsHit++;
-                    p.hitmarkerTimer = 0.2;
-                    audio.playHitmarker();
+                    pr.hitCounted = true;
                     explodePortalOrb(pr, e.id);
                     hit = true;
                     break;
@@ -284,12 +327,33 @@ export function updateGame(dt) {
 
 export function explodePortalOrb(pr, directHitId = -1) {
     audio.playPortalBlast();
+    // Onda expansiva verde neón
+    spawnImpactParticles(pr.x, pr.y, '#39ff14', 20, 170);
+    let splashHit = false;
     for (const e of state.enemies) {
         if (e.id === directHitId || e.state === 'dead' || e.state === 'dying') continue;
         const d = Math.hypot(e.x - pr.x, e.y - pr.y);
         if (d < pr.splashRadius) {
             const dmg = Math.round(pr.splashDamage * (1 - d / pr.splashRadius));
-            if (dmg > 4) damageEnemy(e, dmg);
+            if (dmg > 4) {
+                damageEnemy(e, dmg);
+                splashHit = true;
+            }
         }
+    }
+
+    // Auto-daño controlado: 40 % del splash si el jugador está a menos de 1,8
+    // unidades de la explosión. Nunca es letal: deja al menos 1 HP.
+    const pl = state.player;
+    if (Math.hypot(pl.x - pr.x, pl.y - pr.y) < 1.8 && pl.health > 1) {
+        damagePlayer(Math.min(Math.round(pr.splashDamage * 0.4), pl.health - 1));
+    }
+
+    // Precisión: el disparo de cañón cuenta como acertado si dañó a algún
+    // enemigo por salpicadura, y solo una vez por proyectil (el impacto
+    // directo ya lo contó en updateGame).
+    if (splashHit && !pr.hitCounted) {
+        state.stats.shotsHit++;
+        pr.hitCounted = true;
     }
 }

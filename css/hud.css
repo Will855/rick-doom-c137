@@ -123,6 +123,31 @@
     to { box-shadow: 0 0 30px rgba(57, 255, 20, 0.9); transform: scale(1.02); }
 }
 
+/* Bonus de Extracción Rápida: cuenta atrás mientras se camina al portal */
+#extraction-bonus {
+    position: absolute;
+    top: 30%;
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+    z-index: 14;
+    display: none;
+    background: rgba(20, 14, 4, 0.82);
+    border: 2px solid #ffea00;
+    color: #ffea00;
+    padding: 6px 16px;
+    border-radius: 8px;
+    font-size: clamp(12px, 1.8vw, 18px);
+    font-weight: 900;
+    letter-spacing: 1px;
+    text-shadow: 0 0 8px rgba(255, 234, 0, 0.7);
+    white-space: nowrap;
+}
+
+#extraction-bonus.active {
+    display: block;
+}
+
 /* =====================================================================
    HUD INFERIOR ESTILO DOOM CLÁSICO + RICK & MORTY
    ===================================================================== */
@@ -197,6 +222,46 @@
     max-width: 100%;
 }
 
+/* Panel de puntos: crece un poco para alojar el indicador del combo */
+#hud-score-panel {
+    height: auto;
+    min-height: 76px;
+}
+
+/* Indicador del combo / Frenesí C-137 (texto x2.0 + barra de decaimiento) */
+.hud-combo {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+    font-size: clamp(9px, 0.95vw, 11px);
+    font-weight: 900;
+    line-height: 1;
+    color: #5b8269;
+    visibility: hidden; /* reserva el sitio para que el HUD no salte al aparecer */
+}
+
+.hud-combo.active {
+    visibility: visible;
+    color: #ffea00;
+    text-shadow: 0 0 8px rgba(255, 234, 0, 0.7);
+}
+
+.hud-combo .combo-bar {
+    width: 44px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+
+#hud-combo-bar {
+    display: block;
+    width: 0%;
+    height: 100%;
+    background: #ffea00;
+}
+
 /* Retrato de Rick */
 #rick-portrait-box {
     width: 82px;
@@ -210,6 +275,11 @@
     justify-content: center;
     overflow: hidden;
     position: relative;
+}
+
+#rick-portrait-box.frenzy {
+    border-color: #ffea00;
+    box-shadow: 0 0 22px rgba(255, 234, 0, 0.85), inset 0 0 10px rgba(0, 0, 0, 0.9);
 }
 
 #rick-canvas {
@@ -242,4 +312,14 @@
     background: #173a1f;
     color: #39ff14;
     box-shadow: 0 0 8px rgba(57, 255, 20, 0.6);
+}
+
+/* Ranura de arma sin munición: se ve antes de pulsar 2 o 3 */
+.weapon-slot.empty {
+    border-color: #5a2630;
+    background: #14090c;
+    color: #7a4450;
+    text-decoration: line-through;
+    cursor: not-allowed;
+    box-shadow: none;
 }

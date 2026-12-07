@@ -4,7 +4,7 @@
 
 import { audio, WEAPONS, state, canvas, portalBgCanvas } from './context.js';
 import { addEventMessage } from '../ui/hud.js';
-import { selectWeapon, fireWeapon } from '../game/combat.js';
+import { selectWeapon, fireWeapon, nextWeaponWithAmmo } from '../game/combat.js';
 import {
     startGame, pauseGame, resumeGame, returnToMenu,
     requestPointerLockSafe, syncAudioButtons
@@ -173,7 +173,9 @@ export function bindEvents() {
 
         document.getElementById('touch-weapon').addEventListener('touchstart', (ev) => {
             ev.preventDefault();
-            selectWeapon((state.player.weaponIndex + 1) % WEAPONS.length);
+            // El ciclo táctil salta las armas sin munición
+            const next = nextWeaponWithAmmo(state.player.weaponIndex, 1);
+            if (next >= 0) selectWeapon(next);
         }, { passive: false });
 
         // Deslizar en el lienzo para girar la cámara en pantallas táctiles

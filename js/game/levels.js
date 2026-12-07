@@ -51,10 +51,10 @@ export const LEVELS = [
         pickups: [
             { type: 'ammo',   x: 5.5, y: 3.5 },
             { type: 'health', x: 1.5, y: 7.5 },
-            { type: 'mega',   x: 14.5, y: 1.5 },
             { type: 'ammo',   x: 8.5, y: 9.5 },
             { type: 'health', x: 14.5, y: 10.5 },
-            { type: 'mega',   x: 1.5, y: 14.5 }
+            // Única Semilla Mega del nivel: pegada al zigerion de (3.5, 7.5)
+            { type: 'mega',   x: 4.5, y: 8.5 }
         ]
     },
     {
@@ -88,6 +88,7 @@ export const LEVELS = [
             { type: 'meeseeks',    x: 6.5, y: 8.5 },
             { type: 'gromflomite', x: 9.5, y: 5.5 },
             { type: 'gromflomite', x: 9.5, y: 11.5 },
+            { type: 'cronenberg',  x: 8.5, y: 7.5 }, // Presentación del Cronenberg
             { type: 'meeseeks',    x: 3.5, y: 2.5 },
             { type: 'zigerion',    x: 8.5, y: 2.5 },
             { type: 'zigerion',    x: 8.5, y: 14.5 },
@@ -138,15 +139,15 @@ export const LEVELS = [
         enemies: [
             { type: 'meeseeks',    x: 6.5, y: 2.5 },
             { type: 'zigerion',    x: 10.5, y: 2.5 },
-            { type: 'cronenberg',  x: 8.5, y: 8.5 }, // Jefe central
+            { type: 'cronenberg',  x: 8.5, y: 8.5 }, // Cronenberg intermedio
             { type: 'gromflomite', x: 3.5, y: 8.5 },
             { type: 'meeseeks',    x: 14.5, y: 7.5 },
-            { type: 'zigerion',    x: 15.5, y: 2.5 },
-            { type: 'cronenberg',  x: 14.5, y: 13.5 }, // Jefe guardián del portal
+            { type: 'gromflomite', x: 5.5, y: 6.5 },
+            // Jefe Final Guardián del portal: 210 x 1,4 = 294 HP en Normal
+            { type: 'cronenberg',  x: 14.5, y: 13.5, hpMult: 1.4 },
             { type: 'meeseeks',    x: 3.5, y: 14.5 },
             { type: 'gromflomite', x: 8.5, y: 14.5 },
-            { type: 'zigerion',    x: 11.5, y: 10.5 },
-            { type: 'cronenberg',  x: 5.5, y: 11.5 }
+            { type: 'meeseeks',    x: 14.5, y: 11.5 } // Escolta del guardián
         ],
         pickups: [
             { type: 'ammo',   x: 4.5, y: 1.5 },
@@ -192,8 +193,8 @@ export const ENEMY_SPECS = {
     },
     meeseeks: {
         name: 'Meeseeks Enloquecido',
-        hp: 48,
-        speed: 3.25,
+        hp: 58,     // sobrevive a 2 tiros de láser (48): hace falta un 3º o la escopeta
+        speed: 3.45,
         range: 1.05,
         attackCooldown: 0.85,
         damage: 14,
