@@ -167,6 +167,7 @@ export function updateGame(dt) {
                 if (Math.hypot(e.x - pr.x, e.y - pr.y) < 0.52) {
                     damageEnemy(e, pr.damage);
                     state.stats.shotsHit++;
+                    pr.hitCounted = true;
                     p.hitmarkerTimer = 0.2;
                     audio.playHitmarker();
                     explodePortalOrb(pr, e.id);
@@ -284,12 +285,24 @@ export function updateGame(dt) {
 
 export function explodePortalOrb(pr, directHitId = -1) {
     audio.playPortalBlast();
+    let splashHit = false;
     for (const e of state.enemies) {
         if (e.id === directHitId || e.state === 'dead' || e.state === 'dying') continue;
         const d = Math.hypot(e.x - pr.x, e.y - pr.y);
         if (d < pr.splashRadius) {
             const dmg = Math.round(pr.splashDamage * (1 - d / pr.splashRadius));
-            if (dmg > 4) damageEnemy(e, dmg);
+            if (dmg > 4) {
+                damageEnemy(e, dmg);
+                splashHit = true;
+            }
         }
+    }
+
+    // Precisión: el disparo de cañón cuenta como acertado si dañó a algún
+    // enemigo por salpicadura, y solo una vez por proyectil (el impacto
+    // directo ya lo contó en updateGame).
+    if (splashHit && !pr.hitCounted) {
+        state.stats.shotsHit++;
+        pr.hitCounted = true;
     }
 }

@@ -1,25 +1,26 @@
 # Bugs y rarezas conocidos
 
 Esta es una lista de los **defectos preexistentes** del juego que se detectaron
-al modularizarlo (etapa 1: HTML monolítico → módulos ES). **No se ha arreglado
-ninguno**: la tarea de modularizar era una reubicación mecánica de código, sin
-mejoras funcionales, así que aquí solo se documentan.
+al modularizarlo (etapa 1: HTML monolítico → módulos ES). En aquella etapa no se
+arregló ninguno: la tarea era una reubicación mecánica de código, sin mejoras
+funcionales.
 
-Todos están presentes por igual en las tres versiones que hay en el repositorio:
-
-- el **original** monolítico (`rick_doom_dimensi_n_c_137.html`),
-- la **versión modular** (`index.html` + `css/` + `js/`),
-- el **build** de un solo fichero (`dist/rick-doom-c137.html`).
-
-El test de paridad (`tools/parity-test.mjs`) comprueba que las tres se comportan
-exactamente igual, así que arreglar cualquiera de estos bugs hay que hacerlo en
-el código fuente (`js/`) y se propagará a las tres versiones.
+**Estado actual (rama `feat/top5-recompensa`, Top 5 de
+[`propuesta-recompensa-dopamina.md`](propuesta-recompensa-dopamina.md)):** los bugs
+**#1, #2, #3, #4 y #7 están ARREGLADOS** en el código fuente (`js/`), y la versión
+modular y el build de un solo fichero (`dist/rick-doom-c137.html`) siguen siendo
+idénticos entre sí. El **original** monolítico (`rick_doom_dimensi_n_c_137.html`) es
+una copia congelada anterior a estos cambios: ya no coincide con el juego actual, y
+`tools/parity-test.mjs` lo compara solo de forma informativa (salvo que se pase
+`--strict-original`). Quedan pendientes los bugs **#5** y **#6**.
 
 Ordenados de más grave a menos grave.
 
 ---
 
 ## 1. GRAVE — El hitscan puede golpear a través de las esquinas de muro
+
+> **Estado: ARREGLADO** — en `performHitscan()` la distancia del enemigo se proyecta sobre el rayo (`dist * Math.cos(angDiff)`) antes de compararla con la distancia a la pared.
 
 **Archivo:** `js/game/combat.js` — líneas **90**, **94**, **101**, **108-110**
 (función `performHitscan`)
@@ -52,6 +53,8 @@ la distancia radial.
 
 ## 2. MEDIO — Se puede cambiar a un arma sin munición
 
+> **Estado: ARREGLADO** — `selectWeapon()` comprueba la munición, avisa con un clic de error y no cambia de arma; `updateHUD()` marca el slot con la clase `.empty` y el ciclo táctil salta las armas vacías.
+
 **Archivo:** `js/game/combat.js` — líneas **10-18** (función `selectWeapon`)
 
 ```js
@@ -76,6 +79,8 @@ dispara.
 ---
 
 ## 3. MEDIO — La estadística de precisión mezcla unidades distintas
+
+> **Estado: ARREGLADO** — `shotsHit` cuenta **1 por disparo acertado**: la escopeta suma 1 si algún perdigón impacta y el cañón de portal suma 1 si el orbe daña por impacto directo o por salpicadura.
 
 **Archivos:**
 `js/game/combat.js` — líneas **130** y **134**;
@@ -107,6 +112,8 @@ baja con la escopeta, a la alta con el cañón de portal).
 ---
 
 ## 4. MEDIO — La música sigue sonando en la pantalla de fin de partida
+
+> **Estado: ARREGLADO** — `showEndScreen()` llama a `audio.stopMusic()`; `triggerVictory()` usa `audio.playVictoryFanfare()` y `triggerGameOver()` usa `audio.playGameOverSting()`.
 
 **Archivo:** `js/ui/screens.js` — línea **37** (función `showEndScreen`),
 comparar con la línea **75** (`returnToMenu`)
@@ -179,6 +186,8 @@ escala inversa con `ctx.setTransform()`.
 
 ## 7. RARO — Los enemigos a menos de 0.1 unidades del jugador no son alcanzables
 
+> **Estado: ARREGLADO** — la guarda `dist < 0.1` se ha sustituido por `dist > 0.01 ? (0.38 * spec.scale) / dist : Math.PI` en `hitHalfWidth`, así que un enemigo pegado al jugador sigue siendo alcanzable.
+
 **Archivo:** `js/game/combat.js` — línea **101**
 
 ```js
@@ -206,5 +215,6 @@ El `<script>` inline del original se ejecutaba **durante el parseo** del
 documento; el `<script type="module">` de la versión modular es *deferred* y se
 ejecuta **después de parsear el documento entero**. Como todo el arranque del
 juego cuelga de `window.onload` (`js/main.js`), no hay ninguna diferencia
-observable: el test de paridad lo confirma con hashes idénticos en las tres
-variantes.
+observable: el test de paridad lo confirmaba con hashes idénticos en las tres
+variantes antes de los cambios funcionales del Top 5; desde entonces la
+comparación estricta es modular ↔ build.

@@ -295,6 +295,68 @@ export class SoundEngine {
         osc.stop(now + 0.08);
     }
 
+    // Clic seco de error al intentar elegir un arma sin munición
+    playEmptyClick() {
+        if (!this.sfxEnabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.exponentialRampToValueAtTime(70, now + 0.06);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+    }
+
+    // Fanfarria de victoria: acorde ascendente sintetizado (~1,2 s)
+    playVictoryFanfare() {
+        if (!this.sfxEnabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [392.00, 493.88, 587.33, 783.99, 987.77]; // Sol, Si, Re, Sol, Si
+        notes.forEach((freq, i) => {
+            const last = i === notes.length - 1;
+            const t = now + i * 0.13;
+            const dur = last ? 0.65 : 0.22;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, t);
+            gain.gain.setValueAtTime(0.2, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + dur + 0.02);
+        });
+    }
+
+    // Cierre de derrota: descenso grave (~0,9 s)
+    playGameOverSting() {
+        if (!this.sfxEnabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [220.00, 185.00, 146.83, 110.00]; // La, Sol#, Re, La
+        notes.forEach((freq, i) => {
+            const last = i === notes.length - 1;
+            const t = now + i * 0.18;
+            const dur = last ? 0.36 : 0.2;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, t);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.82, t + dur);
+            gain.gain.setValueAtTime(0.18, t);
+            gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(t);
+            osc.stop(t + dur + 0.02);
+        });
+    }
+
     // Sonido al abrirse el portal interdimensional
     playPortalOpen() {
         if (!this.sfxEnabled || !this.ctx) return;

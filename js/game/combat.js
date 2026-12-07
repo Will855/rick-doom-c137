@@ -10,11 +10,34 @@ import { triggerGameOver } from '../ui/screens.js';
 export function selectWeapon(idx) {
     if (idx < 0 || idx >= WEAPONS.length) return;
     if (state.player.weaponIndex === idx) return;
+
+    // No se equipa un arma sin munición: se avisa con un clic de error y se
+    // mantiene el arma actual (el slot vacío se marca en el HUD).
+    const w = WEAPONS[idx];
+    if (w.ammoType !== 'infinite' && state.player.ammo[w.ammoType] <= 0) {
+        addEventMessage(`Sin munición: ${w.name}`, 'danger');
+        audio.playEmptyClick();
+        updateHUD();
+        return;
+    }
+
     state.player.weaponIndex = idx;
     state.player.switchAnim = 1.0;
     audio.playWeaponSwitch();
     addEventMessage(`Arma equipada: ${WEAPONS[idx].name}`);
     updateHUD();
+}
+
+// Devuelve el índice de la siguiente arma CON munición en el ciclo (o -1 si no
+// hay ninguna otra disponible). Lo usa el botón táctil de cambio de arma.
+export function nextWeaponWithAmmo(from, dir = 1) {
+    const n = WEAPONS.length;
+    for (let step = 1; step < n; step++) {
+        const idx = (((from + dir * step) % n) + n) % n;
+        const w = WEAPONS[idx];
+        if (w.ammoType === 'infinite' || state.player.ammo[w.ammoType] > 0) return idx;
+    }
+    return -1;
 }
 
 export function fireWeapon() {
@@ -59,6 +82,9 @@ export function fireWeapon() {
             if (performHitscan(w.damage, 0, w.beamColor, offset)) anyHit = true;
         }
         if (anyHit) {
+            // Precisión: un disparo de escopeta cuenta como UN acierto si al
+            // menos un perdigón impacta (antes sumaba 0,25 por perdigón).
+            state.stats.shotsHit++;
             p.hitmarkerTimer = 0.18;
             audio.playHitmarker();
         }
@@ -98,18 +124,25 @@ export function performHitscan(damage, randomSpread, beamColor, fixedAngleOffset
         const dx = e.x - p.x;
         const dy = e.y - p.y;
         const dist = Math.hypot(dx, dy);
-        if (dist >= bestDist || dist < 0.1) continue;
 
         let angDiff = Math.atan2(dy, dx) - rayAngle;
         while (angDiff > Math.PI) angDiff -= Math.PI * 2;
         while (angDiff < -Math.PI) angDiff += Math.PI * 2;
 
+        // Ancho angular del enemigo. Si está pegado al jugador (dist ~ 0) vale
+        // PI: así no se divide por cero y sigue siendo alcanzable (bug #7).
         const spec = ENEMY_SPECS[e.type];
-        const hitHalfWidth = (0.38 * spec.scale) / dist;
-        if (Math.abs(angDiff) <= hitHalfWidth) {
-            bestDist = dist;
-            hitEnemy = e;
-        }
+        const hitHalfWidth = dist > 0.01 ? (0.38 * spec.scale) / dist : Math.PI;
+        if (Math.abs(angDiff) > hitHalfWidth) continue;
+
+        // Distancia del enemigo proyectada sobre el rayo: es la que hay que
+        // comparar con la distancia a la pared para no golpear a través de
+        // las esquinas (bug #1).
+        const alongRay = dist * Math.cos(angDiff);
+        if (alongRay >= bestDist) continue;
+
+        bestDist = alongRay;
+        hitEnemy = e;
     }
 
     // Añadir efecto visual de rayo hacia el centro/desviación en pantalla
@@ -130,8 +163,6 @@ export function performHitscan(damage, randomSpread, beamColor, fixedAngleOffset
             state.stats.shotsHit++;
             p.hitmarkerTimer = 0.16;
             audio.playHitmarker();
-        } else {
-            state.stats.shotsHit += 0.25;
         }
         return true;
     }

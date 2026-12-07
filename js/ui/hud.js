@@ -129,6 +129,10 @@ export function updateHUD() {
     hudDimName.textContent = LEVELS[state.levelIndex].name;
 
     document.querySelectorAll('.weapon-slot').forEach(el => {
-        el.classList.toggle('active', Number(el.dataset.w) === p.weaponIndex);
+        const idx = Number(el.dataset.w);
+        el.classList.toggle('active', idx === p.weaponIndex);
+        // Marcar en el HUD las armas sin munición para que se vea antes de pulsar
+        const sw = WEAPONS[idx];
+        el.classList.toggle('empty', sw.ammoType !== 'infinite' && p.ammo[sw.ammoType] <= 0);
     });
 }

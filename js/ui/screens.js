@@ -36,6 +36,7 @@ export function resumeGame() {
 
 export function showEndScreen(isVictory) {
     state.mode = isVictory ? 'victory' : 'gameover';
+    audio.stopMusic(); // la música de combate no debe seguir sonando en el resumen
     state.mouseDown = false;
     state.keys = {};
     exitPointerLockSafe();
@@ -63,11 +64,12 @@ export function showEndScreen(isVictory) {
 }
 
 export function triggerGameOver() {
+    audio.playGameOverSting();
     showEndScreen(false);
 }
 
 export function triggerVictory() {
-    audio.playPickup();
+    audio.playVictoryFanfare();
     showEndScreen(true);
 }
 
