@@ -1,8 +1,8 @@
 # RICK & DOOM: DIMENSIÓN C-137
 
-Un *first-person shooter* retro estilo Doom, ambientado en el universo de **Rick and Morty**, que funciona íntegramente dentro de **un único archivo HTML**. Todo el motor gráfico, la física, los enemigos, la música y los efectos de sonido están escritos a mano: no depende de ningún framework, ni de librerías externas, ni de CDNs. Se abre y se juega.
+Un *first-person shooter* retro estilo Doom, ambientado en el universo de **Rick and Morty**, que funciona íntegramente en el navegador con **HTML, CSS y JavaScript sin dependencias**. Todo el motor gráfico, la física, los enemigos, la música y los efectos de sonido están escritos a mano: no depende de ningún framework, ni de librerías externas, ni de CDNs. Se abre y se juega.
 
-![Tech](https://img.shields.io/badge/HTML%20%2B%20CSS%20%2B%20JS-una%20sola%20p%C3%A1gina-informational)
+![Tech](https://img.shields.io/badge/HTML%20%2B%20CSS%20%2B%20JS-m%C3%B3dulos%20ES-informational)
 ![Licencia](https://img.shields.io/badge/Licencia-MIT-green)
 
 ---
@@ -22,7 +22,7 @@ Un shooter en primera persona con estética **Doom clásico** (HUD inferior, men
 
 ## 🛠️ Tecnología
 
-Todo vive en `index.html`. No hay build, ni `npm install`, ni pipeline.
+Todo vive en el propio repositorio: `index.html` con el markup, `css/` con los estilos y `js/` con el juego como **módulos ES nativos** (sin empaquetador). No hay build, ni `npm install`, ni pipeline.
 
 | Pieza | Detalle |
 |---|---|
@@ -63,6 +63,8 @@ Al iniciar la partida aparecen controles en pantalla: un **botonaco** de 6 direc
 
 **Opción 1 — abrirlo directamente.** Haz doble clic en `index.html`. Se abre en tu navegador y a jugar. (El audio se activa en el primer clic por las políticas de autoplay de los navegadores.)
 
+> ⚠️ **Aviso:** al usar módulos ES, `file://` bloquea la carga por CORS, así que el doble clic **no funciona** hasta que exista el empaquetado (`build`): por ahora hay que servir la carpeta (opción 2). En cuanto exista el build que genera un único `index.html`, el doble clic volverá a funcionar.
+
 **Opción 2 — servir la carpeta** (recomendado si quieres probarlo en el móvil en la misma red):
 
 ```sh
@@ -82,9 +84,37 @@ Y abre <http://localhost:8000>.
 
 ```
 rick-doom-c137/
-├── index.html      # el juego completo (HTML + CSS + JS en un solo archivo)
-├── README.md       # este documento
-├── LICENSE         # licencia MIT
+├── index.html              # markup del juego; carga css/ y js/main.js
+├── css/
+│   ├── base.css            # estilos generales y layout
+│   ├── hud.css             # mensajes estilo Doom, botones superiores y HUD
+│   ├── touch.css           # controles táctiles adaptativos
+│   └── screens.css         # pantallas overlay (inicio, pausa, game over, victoria)
+├── js/
+│   ├── main.js             # arranque de la aplicación
+│   ├── core/
+│   │   ├── state.js        # estado global del juego
+│   │   ├── dom.js          # referencias al DOM y buffers de render
+│   │   ├── context.js      # estado compartido entre módulos
+│   │   ├── input.js        # teclado, ratón, pointer lock, táctil y resize
+│   │   └── loop.js         # bucle principal
+│   ├── audio/sound-engine.js  # motor de sonido sintetizado (WebAudio)
+│   ├── assets/assets.js    # generador procedural de texturas y sprites
+│   ├── game/
+│   │   ├── levels.js       # dificultades, niveles, enemigos y armas
+│   │   ├── collision.js    # colisiones, línea de visión y raycast de muros
+│   │   ├── combat.js       # disparo, armas y daño
+│   │   └── update.js       # bucle de actualización
+│   ├── render/
+│   │   ├── raycaster.js    # raycasting DDA, z-buffer y sprites
+│   │   └── viewmodel.js    # viewmodel, rayos, crosshair y minimapa
+│   └── ui/
+│       ├── hud.js          # mensajes, banner, HUD y carga de niveles
+│       ├── portrait.js     # retrato animado de Rick
+│       ├── portalbg.js     # fondo animado del portal verde
+│       └── screens.js      # flujo de pantallas
+├── README.md               # este documento
+├── LICENSE                 # licencia MIT
 └── .gitignore
 ```
 
@@ -95,7 +125,7 @@ rick-doom-c137/
 Este proyecto es un **homenaje fan no oficial** a *Rick and Morty* y a los juegos retro de la saga *Doom*.
 
 - **No está afiliado, asociado, autorizado ni respaldado** por **Adult Swim**, **Comedy Central**, **Cartoon Network**, **Williams**, **id Software**, **Bethesda**, **Microsoft** ni **Turner/Discovery**, ni por ninguna otra marca citada en el juego.
-- **No se utiliza ningún asset, sprite, textura, imagen, audio, música ni código original** de *Rick and Morty* o de los juegos de *Doom*. Todo el arte y todo el sonido están **generados por código** dentro del propio `index.html`.
+- **No se utiliza ningún asset, sprite, textura, imagen, audio, música ni código original** de *Rick and Morty* o de los juegos de *Doom*. Todo el arte y todo el sonido están **generados por código** dentro del propio repositorio.
 - Las referencias a las personajes, lugares y criaturas son **paródicas** y con fines-educationales y de entretenimiento.
 - *Rick and Morty* © **Adult Swim / Williams Street**, una división de **Turner Global**, bajo **Warner Bros. Discovery**.
 - Si eres el titular de los derechos y no quieres que este homenaje exista, dilo y lo retiro de inmediato.
