@@ -671,7 +671,11 @@ coste y marcado como tal. Esfuerzo: bajo / medio / alto.
 
 `node tools/parity-test.mjs` — compara **original monolítico / modular / build** con
 reloj virtual y semilla fija: exige **10 sha256 idénticos y 0 errores de consola**.
-Tiene controles negativos, así que no es un test que pase siempre.
+Lo que comprueba, en concreto: que las 10 columnas de hashes sha256 coinciden entre las tres
+variantes (falla si alguna difiere), que no hay ningún error de consola ni de página, que el
+snapshot del estado del juego es igual en las tres (falla si difiere) y que el build arranca por
+`file://`. No tiene controles negativos: no muta el código ni comprueba que el test falle a
+propósito, así que un fallo solo se detecta si las tres variantes dejan de coincidir.
 
 **Estado verificado durante esta auditoría (2026-12-07):** el test pasa en verde —
 las tres variantes dan los mismos 10 sha256, 0 errores de consola, 0 errores de
