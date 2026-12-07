@@ -137,6 +137,11 @@ avanza un número fijo de frames, vuelve a capturar los canvas y compara los
 **sha256 de los PNG** y un **snapshot del estado** leído del DOM (HUD, pantallas,
 registro de eventos, banner).
 
+Además comprueba que **el build arranca con `file://`** (doble clic), que es
+justo el motivo de existir del empaquetado: la versión modular no arranca por
+`file://` porque los módulos ES se cargan con `fetch` y `fetch` está bloqueado
+por CORS.
+
 Sale con código `0` solo si las tres variantes coinciden en todos los hashes y
 no producen ningún error de consola ni de página; si no, imprime el motivo y
 sale con código `1`.

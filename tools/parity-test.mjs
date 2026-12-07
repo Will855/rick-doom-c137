@@ -389,6 +389,39 @@ async function launchBrowser(chromium) {
 }
 
 // ---------------------------------------------------------------------------
+// Comprobación extra: el BUILD tiene que funcionar con file:// (doble clic)
+// ---------------------------------------------------------------------------
+
+/**
+ * Los módulos ES se cargan con fetch, y fetch sobre file:// está bloqueado
+ * por CORS. El build deshace esa dependencia, así que el fichero generado
+ * tiene que arrancar con doble clic. Esta comprobación lo verifica.
+ */
+async function checkFileProtocol(browser) {
+    const problems = [];
+    const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    const errs = [];
+    page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    page.on('pageerror', (e) => errs.push(e.message));
+
+    await page.goto('file://' + BUILD_FILE, { waitUntil: 'load' });
+    try {
+        await page.waitForFunction(() => typeof window.onload === 'function', { timeout: 10000 });
+        await page.click('#btn-start-game');
+        await page.waitForFunction(
+            () => document.getElementById('hud-level').textContent.indexOf('NVL 1/') === 0,
+            { timeout: 10000 }
+        );
+    } catch (e) {
+        problems.push('el build no arranca con file:// (doble clic): ' + e.message.split('\n')[0]);
+    }
+    if (errs.length) problems.push('el build da ' + errs.length + ' error(es) con file://: ' + errs.join(' | '));
+    await context.close();
+    return problems;
+}
+
+// ---------------------------------------------------------------------------
 // Programa principal
 // ---------------------------------------------------------------------------
 
@@ -436,6 +469,7 @@ async function main() {
     const browser = await launchBrowser(chromium);
 
     const results = [];
+    const fileProblems = [];
     try {
         for (const v of variants) {
             console.log('Ejecutando escenario: ' + v.nombre + ' ...');
@@ -444,6 +478,9 @@ async function main() {
             console.log('   errores de consola: ' + r.consoleErrors.length +
                 ' | errores de pagina: ' + r.pageErrors.length);
         }
+        console.log('Comprobando que el build arranca con file:// (doble clic) ...');
+        fileProblems.push(...await checkFileProtocol(browser));
+        console.log('   ' + (fileProblems.length ? 'FALLO: ' + fileProblems.join(' | ') : 'OK'));
     } finally {
         await browser.close();
         s1.server.close();
@@ -489,6 +526,7 @@ async function main() {
                 rows[i].variante + '=' + v).join(', '));
         }
     }
+    for (const p of fileProblems) problems.push(p);
     for (const r of results) {
         if (r.consoleErrors.length) {
             problems.push(r.key + ': ' + r.consoleErrors.length + ' error(es) de consola: ' +
