@@ -28,7 +28,7 @@ export const state = {
         health: 100,
         maxHealth: 100,
         weaponIndex: 0,
-        ammo: { batteries: 10, portalFluid: 6 },
+        ammo: { batteries: 6, portalFluid: 2 },
         fireTimer: 0,
         recoil: 0,
         muzzleFlash: 0,

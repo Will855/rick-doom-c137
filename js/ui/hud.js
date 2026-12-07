@@ -62,7 +62,7 @@ export function loadLevel(idx, keepPlayerStats = true) {
     if (!keepPlayerStats) {
         state.player.health = 100;
         state.player.weaponIndex = 0;
-        state.player.ammo = { batteries: 10, portalFluid: 6 };
+        state.player.ammo = { batteries: 6, portalFluid: 2 };
         state.stats = {
             kills: 0,
             score: 0,
@@ -78,8 +78,8 @@ export function loadLevel(idx, keepPlayerStats = true) {
     } else {
         // Pequeña bonificación al saltar de dimensión
         state.player.health = Math.min(100, state.player.health + 25);
-        state.player.ammo.batteries += 4;
-        state.player.ammo.portalFluid += 2;
+        state.player.ammo.batteries += 2;
+        state.player.ammo.portalFluid += 1;
     }
 
     // La racha del combo no se arrastra de una dimensión a otra
@@ -88,7 +88,8 @@ export function loadLevel(idx, keepPlayerStats = true) {
     // Crear enemigos
     state.enemies = tpl.enemies.map((e, i) => {
         const spec = ENEMY_SPECS[e.type];
-        const hp = Math.round(spec.hp * diff.enemyHpMult);
+        // hpMult permite reforzar un enemigo concreto del nivel (jefe guardián)
+        const hp = Math.round(spec.hp * diff.enemyHpMult * (e.hpMult || 1));
         return {
             id: i,
             type: e.type,

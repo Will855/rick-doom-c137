@@ -147,13 +147,13 @@ export function updateGame(dt) {
                 p.health = Math.min(p.maxHealth, p.health + 25);
                 addEventMessage('Recogiste Frasco de Fluido Curativo (+25 Salud)');
             } else if (item.type === 'ammo') {
-                p.ammo.batteries += 5;
-                p.ammo.portalFluid += 2;
+                p.ammo.batteries += 4;
+                p.ammo.portalFluid += 1;
                 addEventMessage('¡Wubba Lubba Dub-Dub! Recogiste Batería de Microverso (+Munición)');
             } else if (item.type === 'mega') {
                 p.health = Math.min(p.maxHealth, p.health + 15);
-                p.ammo.batteries += 3;
-                p.ammo.portalFluid += 3;
+                p.ammo.batteries += 2;
+                p.ammo.portalFluid += 2;
                 state.stats.score += 300;
                 addEventMessage('¡Semilla Mega absorbida! (+300 pts y energía)', 'alert');
             }
@@ -340,6 +340,13 @@ export function explodePortalOrb(pr, directHitId = -1) {
                 splashHit = true;
             }
         }
+    }
+
+    // Auto-daño controlado: 40 % del splash si el jugador está a menos de 1,8
+    // unidades de la explosión. Nunca es letal: deja al menos 1 HP.
+    const pl = state.player;
+    if (Math.hypot(pl.x - pr.x, pl.y - pr.y) < 1.8 && pl.health > 1) {
+        damagePlayer(Math.min(Math.round(pr.splashDamage * 0.4), pl.health - 1));
     }
 
     // Precisión: el disparo de cañón cuenta como acertado si dañó a algún

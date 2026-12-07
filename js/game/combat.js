@@ -229,6 +229,17 @@ export function performHitscan(damage, randomSpread, beamColor, fixedAngleOffset
     return false;
 }
 
+// Añade un recolectable suelto en el mapa (botín de un enemigo)
+function dropPickup(type, x, y) {
+    state.pickups.push({
+        type: type,
+        x: x,
+        y: y,
+        collected: false,
+        bobOffset: Math.random() * Math.PI * 2
+    });
+}
+
 export function damageEnemy(enemy, amount) {
     if (enemy.state === 'dead' || enemy.state === 'dying') return;
     const p = state.player;
@@ -272,24 +283,25 @@ export function damageEnemy(enemy, amount) {
         if (st.comboMultiplier > prevMultiplier) audio.playComboUp(st.comboMultiplier);
         addEventMessage(`¡${spec.name} derretido! (+${points} pts)`);
 
-        // Probabilidad de soltar botín al morir
-        const dropRoll = Math.random();
-        if (dropRoll < 0.28) {
-            state.pickups.push({
-                type: 'ammo',
-                x: enemy.x,
-                y: enemy.y,
-                collected: false,
-                bobOffset: Math.random() * Math.PI * 2
-            });
-        } else if (dropRoll < 0.52) {
-            state.pickups.push({
-                type: 'health',
-                x: enemy.x,
-                y: enemy.y,
-                collected: false,
-                bobOffset: Math.random() * Math.PI * 2
-            });
+        // Botín al morir (drop adaptativo): con menos del 35 % de HP la
+        // probabilidad de salud sube del 24 % al 35 %; un cronenberg deja caer
+        // siempre una Semilla Mega o munición + salud.
+        if (spec.isBoss) {
+            if (Math.random() < 0.5) {
+                dropPickup('mega', enemy.x, enemy.y);
+            } else {
+                dropPickup('ammo', enemy.x, enemy.y);
+                dropPickup('health', enemy.x, enemy.y);
+            }
+        } else {
+            const ammoChance = 0.28;
+            const healthChance = p.health < p.maxHealth * 0.35 ? 0.35 : 0.24;
+            const dropRoll = Math.random();
+            if (dropRoll < ammoChance) {
+                dropPickup('ammo', enemy.x, enemy.y);
+            } else if (dropRoll < ammoChance + healthChance) {
+                dropPickup('health', enemy.x, enemy.y);
+            }
         }
 
         checkLevelCleared();
