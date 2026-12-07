@@ -11,6 +11,9 @@ Thumbs.db
 *.log
 npm-debug.log*
 
+# Build generado (ver tools/build-single-file.mjs)
+dist/
+
 # Entorno / secretos (nunca deben subirse)
 .env
 .env.*

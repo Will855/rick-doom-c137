@@ -1,0 +1,49 @@
+/* =====================================================================
+   ESTILOS GENERALES Y LAYOUT A PANTALLA COMPLETA (TEMA DOOM + RICK&MORTY)
+   ===================================================================== */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #05080a;
+    color: #e2ffe8;
+    font-family: 'Courier New', Courier, 'Lucida Console', monospace;
+}
+
+#app-container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: #040708;
+    overflow: hidden;
+}
+
+/* Área de juego 3D */
+#viewport-wrapper {
+    position: relative;
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+    overflow: hidden;
+    background: #000;
+    cursor: crosshair;
+}
+
+#game-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+}
