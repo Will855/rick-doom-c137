@@ -33,6 +33,7 @@ Todo vive en el propio repositorio: `index.html` con el markup, `css/` con los e
 | **HUD** | HTML + CSS puro, con `<canvas>` auxiliar para el retrato de Rick. |
 | **Responsive** | `viewport` de móvil, layout a pantalla completa, y **controles táctiles** en pantalla para móviles y tablets. |
 | **Dependencias** | **Ninguna.** Cero CDN, cero librerías, cero peticiones de red. |
+| **Estructura** | HTML + CSS + **JavaScript con módulos ES nativos**, sin empaquetador en tiempo de ejecución. `tools/build-single-file.mjs` genera además un HTML autocontenido de un solo fichero. |
 
 ---
 
@@ -61,22 +62,86 @@ Al iniciar la partida aparecen controles en pantalla: un **botonaco** de 6 direc
 
 ## ▶️ Cómo ejecutarlo
 
-**Opción 1 — abrirlo directamente.** Haz doble clic en `index.html`. Se abre en tu navegador y a jugar. (El audio se activa en el primer clic por las políticas de autoplay de los navegadores.)
+Hay **dos formas** de jugar: la versión modular (la que está en el repositorio) o
+el **build de un solo fichero** que genera el script de empaquetado.
 
-> ⚠️ **Aviso:** al usar módulos ES, `file://` bloquea la carga por CORS, así que el doble clic **no funciona** hasta que exista el empaquetado (`build`): por ahora hay que servir la carpeta (opción 2). En cuanto exista el build que genera un único `index.html`, el doble clic volverá a funcionar.
+### Versión modular (la del repositorio)
 
-**Opción 2 — servir la carpeta** (recomendado si quieres probarlo en el móvil en la misma red):
+Necesita un servidor HTTP, porque los navegadores **bloquean la carga de módulos
+ES vía `file://` por CORS**. Con doble clic en `index.html` el juego no arranca.
 
 ```sh
 cd rick-doom-c137
 python3 -m http.server 8000
 ```
 
-Y abre <http://localhost:8000>.
+Y abre <http://localhost:8000>. (El audio se activa en el primer clic por las
+políticas de autoplay de los navegadores.)
 
-**Opción 3 — GitHub Pages.** El juego está servido automáticamente en:
+### Build de un solo fichero (doble clic, sin servidor)
+
+```sh
+node tools/build-single-file.mjs
+```
+
+Genera **`dist/rick-doom-c137.html`**: un único fichero autocontenido con el
+CSS inline en un `<style>` y todo el JavaScript inline en un `<script>` clásico,
+sin `import` ni `export`. Ese fichero **se abre con doble clic** y funciona
+exactamente igual que el original monolítico.
+
+**Por qué hace falta:** los módulos ES nativos se cargan con `fetch`, y `fetch`
+sobre `file://` está bloqueado por la política de origen único de los
+navegadores (error CORS). El build deshace esa dependencia concatenando los
+módulos en un solo script, de modo que el juego vuelve a abrirse como una
+página normal.
+
+**Estrategia del build: concatenación en orden de dependencia.** El script
+resuelve el grafo de `import` a partir de `js/main.js`, lo ordena
+topológicamente (DFS post-orden; el grafo es acíclico), quita a cada módulo las
+sentencias `import`/`export` y concatena el resultado dentro de un único IIFE,
+igual que el IIFE original del juego. Antes de concatenar comprueba que ningún
+módulo declara dos veces el mismo nombre en el ámbito superior; si lo hubiera,
+lo renombraría **solo en la salida del build** (nunca en los ficheros fuente) y
+lo avisaría por pantalla. En este repositorio hay 81 nombres de ámbito superior
+y **0 colisiones**, así que no hace falta renombrar nada.
+
+### GitHub Pages
+
+El juego está servido automáticamente en:
 
 > <https://will855.github.io/rick-doom-c137/>
+
+---
+
+## 🧪 Test de paridad
+
+```sh
+node tools/parity-test.mjs
+```
+
+El test comprueba que **el original monolítico, la versión modular y el build
+renderizan exactamente lo mismo**. Para poder comparar píxel a píxel inyecta,
+en las tres variantes, el mismo script de inicialización:
+
+- un **reloj virtual**: `performance.now()` y `requestAnimationFrame()` reescritos
+  para que cada frame avance exactamente `1/60 s` (las frames se avanzan a mano,
+  así que el número de frames renderizados es idéntico en las tres);
+- un **`Math.random()` con semilla fija**, para que la generación procedural de
+  texturas y el spawn de enemigos consuman los mismos aleatorios en el mismo orden;
+- el **pointer lock simulado** (en headless no es fiable) y el **audio
+  desactivado**, para eliminar ruido no determinista.
+
+Después carga cada variante, captura los canvas del menú, pulsa el botón de
+inicio, simula entrada (W/A/S/D, espacio, cambio de arma y giro con el ratón),
+avanza un número fijo de frames, vuelve a capturar los canvas y compara los
+**sha256 de los PNG** y un **snapshot del estado** leído del DOM (HUD, pantallas,
+registro de eventos, banner).
+
+Sale con código `0` solo si las tres variantes coinciden en todos los hashes y
+no producen ningún error de consola ni de página; si no, imprime el motivo y
+sale con código `1`.
+
+Requiere `playwright` (con su Chromium) instalado; el test **no instala nada**.
 
 ---
 
@@ -113,10 +178,25 @@ rick-doom-c137/
 │       ├── portrait.js     # retrato animado de Rick
 │       ├── portalbg.js     # fondo animado del portal verde
 │       └── screens.js      # flujo de pantallas
+├── tools/
+│   ├── build-single-file.mjs  # empaqueta el juego en dist/rick-doom-c137.html
+│   └── parity-test.mjs        # test de paridad original vs modular vs build
+├── docs/
+│   └── bugs-conocidos.md  # defectos preexistentes (documentados, no corregidos)
+├── dist/                   # salida del build (generada, no se versiona)
 ├── README.md               # este documento
 ├── LICENSE                 # licencia MIT
 └── .gitignore
 ```
+
+---
+
+## 🐛 Bugs conocidos
+
+Se han documentado en [`docs/bugs-conocidos.md`](docs/bugs-conocidos.md) los
+defectos preexistentes del juego (el más grave: el hitscan puede golpear a
+través de las esquinas de muro). **No se ha corregido ninguno**: la
+modularización fue una reubicación mecánica de código, sin cambios de lógica.
 
 ---
 
